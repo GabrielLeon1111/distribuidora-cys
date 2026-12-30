@@ -1,6 +1,6 @@
 insert into auth.users(id) select ('00000000-0000-0000-0000-00000000000'||i)::uuid from generate_series(1,6) i;
 insert into empleados(usuario_id,nombre,rol) values
- ('00000000-0000-0000-0000-000000000001','Enson','administrador'),('00000000-0000-0000-0000-000000000002','Ana','cajero'),
+ ('00000000-0000-0000-0000-000000000001','Admin','administrador'),('00000000-0000-0000-0000-000000000002','Ana','cajero'),
  ('00000000-0000-0000-0000-000000000003','Luis','preparador'),('00000000-0000-0000-0000-000000000004','Marcos','vendedor'),
  ('00000000-0000-0000-0000-000000000005','Sofía','vendedor');
 insert into empleado_datos(empleado_id,usuario,telefono) select id,lower(translate(nombre,'í','i')),'0981' from empleados;

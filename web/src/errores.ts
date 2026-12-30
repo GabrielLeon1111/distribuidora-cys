@@ -1,0 +1,38 @@
+// Los errores llegan como códigos (STOCK_INSUFICIENTE...). Acá se traducen.
+import { ErrorCys } from './datos';
+
+const gs = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+const TEXTOS: Record<string, string | ((d?: string) => string)> = {
+  USUARIO_O_CLAVE: 'Usuario o contraseña incorrectos.',
+  CUENTA_BLOQUEADA: 'Tu cuenta está bloqueada. Hablá con el administrador.',
+  SIN_CONEXION: 'No hay conexión. Probá de nuevo en un momento.',
+  NO_AUTORIZADO: 'No tenés permiso. Pedile al administrador que lo haga o que te habilite.',
+  // caja
+  PRIMERO_ABRI_LA_CAJA: 'Primero abrí la caja.',
+  YA_TENES_UNA_CAJA_ABIERTA: 'Ya tenés una caja abierta.',
+  ESCRIBI_EL_MONTO_INICIAL: 'Escribí con cuánto dinero empezás.',
+  ESCRIBI_EL_MONTO: 'Escribí el monto.',
+  FALTA_EL_MOTIVO: 'Escribí el motivo.',
+  FALTA_QUIEN_LO_LLEVA: 'Escribí quién se lleva el dinero.',
+  RETIRO_MUY_GRANDE: d => `Retiros de más de ${gs(Number(d))} los hace el administrador.`,
+  NO_HAY_SUFICIENTE_EFECTIVO: 'No hay suficiente efectivo en la caja.',
+  STOCK_INSUFICIENTE: d => `No alcanza el stock${d ? ' de ' + d : ''}.`,
+  CAMBIO_UN_PRECIO: d => `Cambió un precio recién. El total ahora es ${gs(Number(d))} Gs. Revisalo antes de cobrar.`,
+  EL_PAGO_NO_COINCIDE: d => `La suma de los pagos tiene que ser ${gs(Number(d))} Gs.`,
+  PAGO_NO_VALIDO: 'Revisá los montos del pago.',
+  PRODUCTO_NO_DISPONIBLE: 'Un artículo ya no está a la venta. Quitalo y volvé a cargarlo.',
+  CLIENTE_NO_DISPONIBLE: 'Ese cliente ya no está disponible. Elegí otro.',
+  NO_HAY_TIMBRADO_VIGENTE: 'No hay timbrado vigente para facturar. Avisale al administrador.',
+  RUC_REPETIDO: 'Ya hay un cliente con ese RUC o CI.',
+  ESA_FACTURA_NO_SE_PUEDE_ANULAR: 'Esa factura ya no se puede anular.',
+  SOLO_SE_ANULA_CON_LA_MISMA_CAJA_ABIERTA: 'Solo se pueden anular las facturas emitidas en esta caja.',
+  YA_TIENE_UNA_DEVOLUCION: 'Esa factura ya tiene una devolución: no se puede anular.',
+  CONTA_EL_EFECTIVO: 'Contá el efectivo.',
+};
+
+export const mensaje = (e: unknown) => {
+  const x = e instanceof ErrorCys ? TEXTOS[e.codigo] : undefined;
+  if (!x) return 'Algo salió mal. Probá de nuevo.';
+  return typeof x === 'function' ? x((e as ErrorCys).detalle) : x;
+};

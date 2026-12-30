@@ -1,0 +1,42 @@
+import { useEffect, useState } from 'react';
+import { datos, type Contadores, type Cuenta } from './datos';
+import { Marco } from './marco/Marco';
+import { INICIO, MODULO, PUEDE_VER, TITULOS } from './marco/menu';
+import { useVista } from './marco/usos';
+import { Ingreso } from './pantallas/Ingreso';
+import { Pendiente, SinAcceso } from './pantallas/Pendiente';
+import { Caja } from './caja/Caja';
+
+export function App() {
+  const [cuenta, setCuenta] = useState<Cuenta | null | undefined>(undefined);
+  const [contadores, setContadores] = useState<Contadores | null>(null);
+  const [caja, setCaja] = useState<{ abierta: number | null; proxima: number } | null>(null);
+  const [pedida, irA] = useVista();
+
+  useEffect(() => { datos.sesion().then(setCuenta, () => setCuenta(null)); }, []);
+  useEffect(() => {
+    if (!cuenta) return;
+    datos.contadores(cuenta.rol).then(setContadores);
+    if (cuenta.rol === 'cajero') Promise.all([datos.miCaja(), datos.proximaCaja()])
+      .then(([c, p]) => setCaja({ abierta: c?.numero ?? null, proxima: p }));
+  }, [cuenta]);
+
+  if (cuenta === undefined) return null;
+  if (!cuenta) return <Ingreso alEntrar={setCuenta} />;
+
+  const inicio = INICIO[cuenta.rol];
+  const vista = pedida && PUEDE_VER(cuenta.rol, pedida) ? pedida : inicio;
+  const salir = async () => { await datos.salir(); location.hash = ''; setCuenta(null); setContadores(null); setCaja(null); };
+
+  const titulo = !vista ? 'Sin acceso' : vista === 'caja' && caja?.abierta ? TITULOS.pos : TITULOS[vista];
+  const chip = cuenta.rol === 'cajero' && caja
+    ? caja.abierta ? { texto: `Caja N° ${caja.abierta} abierta`, ok: true } : { texto: 'Caja cerrada', ok: false }
+    : undefined;
+
+  return (
+    <Marco cuenta={cuenta} vista={vista} irA={irA} titulo={titulo} chip={chip} contadores={contadores} alSalir={salir}>
+      {vista === 'caja' ? <Caja cuenta={cuenta} alCambiar={c => setCaja(x => ({ abierta: c?.numero ?? null, proxima: x?.proxima ?? 0 }))} />
+        : vista ? <Pendiente modulo={MODULO[vista]} /> : <SinAcceso />}
+    </Marco>
+  );
+}

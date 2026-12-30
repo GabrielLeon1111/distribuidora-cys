@@ -1,0 +1,118 @@
+// Contrato entre las pantallas y los datos. Hoy lo cumple datos/prueba.ts;
+// después lo cumple una capa con supabase-js que llama a las funciones de db/03, db/04 y db/05.
+// La app nunca manda precios, totales, números ni quién lo hizo: los pone el servidor.
+
+export type Rol = 'administrador' | 'cajero' | 'preparador' | 'vendedor';
+
+export interface Cuenta {
+  id: number;          // empleados.id
+  nombre: string;      // empleados.nombre
+  usuario: string;     // empleado_datos.usuario
+  rol: Rol;
+  debeCambiarClave: boolean;
+}
+
+/** Números que se muestran al lado de cada opción del menú. */
+export interface Contadores {
+  facturar: number;   // pedidos en estado "preparado"
+  cobrar: number;     // facturas por cobrar
+  preparar: number;   // pedidos sin confirmar (enviado o preparando)
+  avisos: number;     // avisos "Para revisar" del resumen
+}
+
+/** negocio: datos y reglas. */
+export interface Negocio {
+  nombre: string;
+  ruc: string | null;
+  pausaMinutos: number;          // caja_pausa_minutos (0 = no se pausa)
+  retiroMaximo: number | null;   // retiro_maximo (null = sin tope)
+}
+
+/** Caja abierta del cajero (cajas). */
+export interface CajaAbierta { numero: number; desde: string }
+
+/** Forma de venta: docena, paquete, caja (producto_formas). */
+export interface Forma { id: number; nombre: string; unidades: number; precio: number }
+
+/** Producto como lo ve el cajero (lista_productos): sin costos. */
+export interface Producto {
+  id: number;
+  codigo: string;
+  barras: string | null;
+  nombre: string;
+  marca: string | null;
+  categoria: string;
+  unidad: string;
+  iva: 0 | 5 | 10;
+  precio: number;
+  libre: number;           // stock - reservado
+  foto: string | null;
+  formas: Forma[];
+}
+
+/** Cliente (lista_clientes). */
+export interface Cliente {
+  id: string;
+  nombre: string;
+  ruc: string | null;
+  razonSocial: string | null;
+  direccion: string | null;
+  credito: number;         // crédito a favor
+}
+
+export type Metodo = 'efectivo' | 'transferencia' | 'tarjeta_debito' | 'tarjeta_credito';
+
+/** vender_en_caja. El total es el que se vio en pantalla: si un precio cambió, el servidor avisa. */
+export interface PedidoVenta {
+  id: string;                                                   // lo crea la pantalla: reenviar no duplica
+  items: { productoId: number; formaId: number | null; cantidad: number }[];
+  pagos: { metodo: Metodo; monto: number }[];
+  total: number;
+  clienteId: string | null;
+  usarCredito: boolean;
+}
+export interface VentaHecha { facturaId: string; numero: string; total: number; creditoUsado: number }
+
+/** Factura de esta caja que todavía se puede anular. */
+export interface FacturaDeCaja { id: string; numero: string; total: number; efectivo: number }
+
+/** ver_retiro: lo que sale en el comprobante. */
+export interface Retiro {
+  id: number; cajaId: number; monto: number; fecha: string; motivo: string;
+  cajero: string; entregadoA: string; negocio: string; ruc: string | null;
+}
+
+export interface Datos {
+  /** Cuenta con la sesión abierta en este equipo, o null. */
+  sesion(): Promise<Cuenta | null>;
+  /** Entra con usuario y contraseña. Falla con un código (USUARIO_O_CLAVE, CUENTA_BLOQUEADA, SIN_CONEXION). */
+  entrar(usuario: string, clave: string): Promise<Cuenta>;
+  salir(): Promise<void>;
+  /** Caja en pausa: vuelve a pedir usuario y contraseña de la misma cuenta. */
+  reanudar(usuario: string, clave: string): Promise<void>;
+  negocio(): Promise<Negocio>;
+  contadores(rol: Rol): Promise<Contadores>;
+
+  // ---- Caja (módulo 2) ----
+  /** Caja abierta de la cuenta (cajero), o null. */
+  miCaja(): Promise<CajaAbierta | null>;
+  /** Número que va a tener la próxima caja. */
+  proximaCaja(): Promise<number>;
+  abrirCaja(monto: number): Promise<CajaAbierta>;
+  productos(): Promise<Producto[]>;
+  clientes(): Promise<Cliente[]>;
+  crearCliente(nombre: string, ruc: string): Promise<Cliente>;
+  venderEnCaja(v: PedidoVenta): Promise<VentaHecha>;
+  /** Devuelve el número del retiro, para imprimir el comprobante. */
+  retirarDinero(monto: number, motivo: string, entregadoA: string): Promise<number>;
+  verRetiro(id: number): Promise<Retiro>;
+  facturasParaAnular(): Promise<FacturaDeCaja[]>;
+  anularFactura(id: string, motivo: string): Promise<void>;
+  /** Cierre ciego: no devuelve lo esperado ni la diferencia. */
+  cerrarCaja(contado: number): Promise<void>;
+}
+
+/** Error con un código del servidor (STOCK_INSUFICIENTE...). La pantalla lo traduce. */
+export class ErrorCys extends Error {
+  constructor(public codigo: string, public detalle?: string) { super(codigo); }
+}

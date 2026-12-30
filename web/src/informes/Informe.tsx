@@ -1,0 +1,164 @@
+// Ventas y ganancias del administrador: por día, por mes o entre dos fechas,
+// para ver en pantalla y descargar en Excel o PDF.
+import { useEffect, useState } from 'react';
+import { datos, type Agrupar, type Informe as InformeT } from '../datos';
+import { mensaje } from '../errores';
+import { gs } from '../caja/util';
+import { COLUMNAS, descargarExcel, descargarPdf, nombreMes, periodo, rango, totales } from './exportar';
+
+type Modo = 'hoy' | 'ayer' | 'mes' | 'mesp' | 'unmes' | 'fechas';
+const MODOS: [Modo, string][] = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['mes', 'Este mes'], ['mesp', 'Mes pasado'], ['unmes', 'Elegir mes'], ['fechas', 'Elegir fechas']];
+
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const hoy = () => iso(new Date());
+const atras = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
+const finDeMes = (m: string) => { const d = new Date(+m.slice(0, 4), +m.slice(5, 7), 0); return iso(d); };
+const otroMes = (m: string, k: number) => iso(new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + k, 1)).slice(0, 7);
+const sg = (n: number) => (n < 0 ? '−' : '') + gs(Math.abs(n));
+
+function fechas(modo: Modo, mes: string, desde: string, hasta: string): [string, string] {
+  const h = hoy();
+  switch (modo) {
+    case 'hoy': return [h, h];
+    case 'ayer': return [atras(1), atras(1)];
+    case 'mes': return [h.slice(0, 8) + '01', h];
+    case 'mesp': { const m = otroMes(h.slice(0, 7), -1); return [m + '-01', finDeMes(m)]; }
+    case 'unmes': { const f = finDeMes(mes); return [mes + '-01', f < h ? f : h]; }
+    case 'fechas': return [desde, hasta];
+  }
+}
+
+export function Informe() {
+  const [modo, setModo] = useState<Modo>('mes');
+  const [mes, setMes] = useState(hoy().slice(0, 7));
+  const [desde, setDesde] = useState(hoy().slice(0, 8) + '01');
+  const [hasta, setHasta] = useState(hoy());
+  const [por, setPor] = useState<Agrupar>('dia');
+  const [inf, setInf] = useState<InformeT | null>(null);
+  const [cargando, setCargando] = useState(false);
+  const [bajando, setBajando] = useState<'' | 'xlsx' | 'pdf'>('');
+  const [error, setError] = useState('');
+
+  const [a, b] = fechas(modo, mes, desde, hasta);
+  useEffect(() => {
+    if (!a || !b) return;
+    let vale = true;
+    setCargando(true); setError('');
+    datos.informe(a, b, por).then(
+      r => { if (vale) { setInf(r); setCargando(false); } },
+      e => { if (vale) { setError(mensaje(e)); setInf(null); setCargando(false); } });
+    return () => { vale = false; };
+  }, [a, b, por]);
+
+  const bajar = async (que: 'xlsx' | 'pdf') => {
+    if (!inf) return;
+    setBajando(que); setError('');
+    try { if (que === 'xlsx') descargarExcel(inf); else await descargarPdf(inf); }
+    catch { setError('No se pudo armar el archivo. Probá de nuevo.'); }
+    finally { setBajando(''); }
+  };
+
+  const t = inf && totales(inf), mesHoy = hoy().slice(0, 7), listo = !!inf && !cargando;
+  return (
+    <>
+      <div className="card">
+        <h2 className="ta">Ventas y ganancias</h2>
+        <div className="fil">
+          {MODOS.map(([k, n]) => <button key={k} className={`b ${modo === k ? 'on' : ''}`} onClick={() => setModo(k)}>{n}</button>)}
+        </div>
+        {modo === 'unmes' && (
+          <div className="fil">
+            <button className="b" data-a="gmes" aria-label="Mes anterior" onClick={() => setMes(otroMes(mes, -1))}>‹</button>
+            <b className="mn" style={{ alignSelf: 'center' }}>{nombreMes(mes + '-01')}</b>
+            <button className="b" data-a="gmes" aria-label="Mes siguiente" disabled={mes >= mesHoy} onClick={() => setMes(otroMes(mes, 1))}>›</button>
+          </div>
+        )}
+        {modo === 'fechas' && (
+          <div className="fil inf-f">
+            <label>Desde<input type="date" value={desde} max={hoy()} onChange={e => setDesde(e.target.value)} /></label>
+            <label>Hasta<input type="date" value={hasta} max={hoy()} onChange={e => setHasta(e.target.value)} /></label>
+          </div>
+        )}
+        <div className="fil inf-v" style={{ margin: 0, alignItems: "center" }}>
+          <span className="mut">Ver</span>
+          <button className={`b ${por === 'dia' ? 'on' : ''}`} onClick={() => setPor('dia')}>Por día</button>
+          <button className={`b ${por === 'mes' ? 'on' : ''}`} onClick={() => setPor('mes')}>Por mes</button>
+          <span className="dere" />
+          <button className="b" disabled={!listo || !!bajando} onClick={() => bajar('xlsx')}>{bajando === 'xlsx' ? 'Preparando…' : 'Descargar Excel'}</button>
+          <button className="b" disabled={!listo || !!bajando} onClick={() => bajar('pdf')}>{bajando === 'pdf' ? 'Preparando…' : 'Descargar PDF'}</button>
+        </div>
+        {error && <p className="err" role="alert">{error}</p>}
+      </div>
+
+      {inf && t && (
+        <>
+          <div className="k3 k4" style={{ opacity: cargando ? 0.5 : 1 }}>
+            <div><span>Se vendió</span><b>{gs(t.vendido)}</b><small>{t.facturas} factura{t.facturas === 1 ? '' : 's'} · {rango(inf)}</small></div>
+            <div><span>Gastos</span><b>{gs(t.gastos)}</b><small>Por la fecha en que se cargaron</small></div>
+            <div><span>Ganancia de las ventas</span><b>{sg(t.ganancia)}</b><small>Sin costo, IVA ni comisión</small></div>
+            <div className={`osc ${t.limpia < 0 ? 'men' : ''}`}><span>Ganancia limpia</span><b>{sg(t.limpia)}</b><small>Ya sin costos, comisión, IVA ni gastos</small></div>
+          </div>
+
+          <div className="card" style={{ opacity: cargando ? 0.5 : 1 }}>
+            <table className="inv tl">
+              <thead><tr><th>{inf.por === 'mes' ? 'Mes' : 'Día'}</th>{COLUMNAS.map(c => <th key={c} className="n">{c}</th>)}</tr></thead>
+              <tbody>
+                {inf.filas.map(f => (
+                  <tr key={f.periodo}>
+                    <td className="nm">{periodo(f, inf.por)}</td>
+                    <td className="n" data-l="Facturas">{f.facturas}</td>
+                    <td className="n" data-l="Se vendió">{gs(f.vendido)}</td>
+                    <td className="n" data-l="Costo">{gs(f.costo)}</td>
+                    <td className="n" data-l="IVA a pagar">{gs(f.iva)}</td>
+                    <td className="n" data-l="Comisión">{gs(f.comision)}</td>
+                    <td className={`n ${f.ganancia < 0 ? 'neg' : ''}`} data-l="Ganancia de las ventas">{sg(f.ganancia)}</td>
+                    <td className="n" data-l="Gastos">{gs(f.gastos)}</td>
+                    <td className={`n ${f.limpia < 0 ? 'neg' : 'pos2'}`} data-l="Ganancia limpia">{sg(f.limpia)}</td>
+                  </tr>
+                ))}
+                <tr className="inf-t">
+                  <td className="nm"><b>Total</b></td>
+                  <td className="n" data-l="Facturas"><b>{t.facturas}</b></td>
+                  <td className="n" data-l="Se vendió"><b>{gs(t.vendido)}</b></td>
+                  <td className="n" data-l="Costo"><b>{gs(t.costo)}</b></td>
+                  <td className="n" data-l="IVA a pagar"><b>{gs(t.iva)}</b></td>
+                  <td className="n" data-l="Comisión"><b>{gs(t.comision)}</b></td>
+                  <td className={`n ${t.ganancia < 0 ? 'neg' : ''}`} data-l="Ganancia de las ventas"><b>{sg(t.ganancia)}</b></td>
+                  <td className="n" data-l="Gastos"><b>{gs(t.gastos)}</b></td>
+                  <td className={`n ${t.limpia < 0 ? 'neg' : 'pos2'}`} data-l="Ganancia limpia"><b>{sg(t.limpia)}</b></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div className="g3 igu" style={{ opacity: cargando ? 0.5 : 1 }}>
+            <div className="card">
+              <h2 className="ta">Por vendedor</h2>
+              {inf.vendedores.length ? (
+                <table>
+                  <thead><tr><th>Vendedor</th><th className="n">Vendió</th><th className="n">Ganancia</th><th className="n">Parte</th></tr></thead>
+                  <tbody>{inf.vendedores.map(v => (
+                    <tr key={v.vendedor}><td>{v.vendedor}<small className="mut" style={{ display: 'block' }}>{v.facturas} factura{v.facturas === 1 ? '' : 's'}</small></td>
+                      <td className="n">{gs(v.vendido)}</td><td className="n">{sg(v.ganancia)}</td><td className="n">{String(v.parte).replace('.', ',')} %</td></tr>
+                  ))}</tbody>
+                </table>
+              ) : <p className="mut">No hay ventas en estas fechas.</p>}
+            </div>
+            <div className="card">
+              <h2 className="ta">Productos más vendidos</h2>
+              {inf.productos.length ? (
+                <table>
+                  <thead><tr><th>Producto</th><th className="n">Unidades</th><th className="n">Vendido</th></tr></thead>
+                  <tbody>{inf.productos.slice(0, 10).map(p => (
+                    <tr key={p.puesto}><td>{p.puesto}. {p.producto}</td><td className="n">{gs(p.unidades)}</td><td className="n">{gs(p.vendido)}</td></tr>
+                  ))}</tbody>
+                </table>
+              ) : <p className="mut">No hay ventas en estas fechas.</p>}
+              {inf.productos.length > 10 && <p className="mut" style={{ marginBottom: 0 }}>El Excel y el PDF traen los {inf.productos.length}.</p>}
+            </div>
+          </div>
+        </>
+      )}
+    </>
+  );
+}

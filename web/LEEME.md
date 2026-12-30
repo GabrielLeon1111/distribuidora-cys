@@ -22,3 +22,7 @@ Cuentas de prueba (contraseña `prueba`):
 - Módulo 2, caja (`src/caja/`): entrar con `ana`. Capturas en `capturas/modulo2/`, con el comprobante de retiro impreso en `comprobante-retiro.pdf`.
   Lo agregado al prototipo, con el visto bueno del cliente: en el retiro se escribe quién se lleva el dinero y se imprime un comprobante con las dos firmas.
   Se quitó el usuario de ejemplo de la ventana "Caja en pausa" y el texto "Prototipo con artículos..." de la apertura.
+- Ventas y ganancias (`src/informes/`), en el Resumen del administrador: entrar con `admin`. Capturas en `capturas/informe/`.
+  Pedido por el cliente, agregado al prototipo: además de Hoy, Ayer, Este mes y Mes pasado, se puede elegir un mes o un rango de fechas, ver por día o por mes, y descargar en Excel o PDF.
+  El Excel lo arma `xlsx.ts` sin librerías (tres hojas: ventas y ganancias, por vendedor, productos). El PDF usa jsPDF, que se carga solo al descargar.
+  Con Supabase, `informe()` llama a `informe_ventas` (db/06), `ventas_por_vendedor` y `productos_mas_vendidos` (db/04). Los datos de prueba inventan dos años de ventas.

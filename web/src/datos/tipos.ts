@@ -110,6 +110,27 @@ export interface Datos {
   anularFactura(id: string, motivo: string): Promise<void>;
   /** Cierre ciego: no devuelve lo esperado ni la diferencia. */
   cerrarCaja(contado: number): Promise<void>;
+
+  // ---- Informe de ventas y ganancias (administrador) ----
+  /** informe_ventas + ventas_por_vendedor + productos_mas_vendidos (db/06 y db/04). Fechas AAAA-MM-DD. */
+  informe(desde: string, hasta: string, por: Agrupar): Promise<Informe>;
+}
+
+export type Agrupar = 'dia' | 'mes';
+
+/** Una fila por día o por mes. Vendido − costo − IVA − comisión = ganancia; ganancia − gastos = limpia. */
+export interface FilaInforme {
+  periodo: string; facturas: number; vendido: number; costo: number; iva: number;
+  comision: number; ganancia: number; gastos: number; limpia: number;
+}
+
+export interface VentaVendedor { vendedor: string; facturas: number; vendido: number; ganancia: number; comision: number; parte: number }
+
+export interface VentaProducto { puesto: number; producto: string; unidades: number; vendido: number; ganancia: number }
+
+export interface Informe {
+  negocio: string; desde: string; hasta: string; por: Agrupar;
+  filas: FilaInforme[]; vendedores: VentaVendedor[]; productos: VentaProducto[];
 }
 
 /** Error con un código del servidor (STOCK_INSUFICIENTE...). La pantalla lo traduce. */

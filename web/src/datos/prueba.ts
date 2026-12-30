@@ -3,7 +3,7 @@
 // Copia las reglas del servidor (db/03 y db/05) para que los avisos salgan igual.
 import {
   ErrorCys, type CajaAbierta, type Cliente, type Contadores, type Cuenta, type Datos, type FacturaDeCaja,
-  type Negocio, type Producto, type Retiro, type Rol,
+  type Negocio, type Producto, type Retiro, type Rol, type Agrupar, type FilaInforme, type Informe,
 } from './tipos';
 
 const CUENTAS: (Cuenta & { clave: string; bloqueada?: boolean })[] = [
@@ -54,6 +54,42 @@ let caja: Caja | null = null;
 let proxima = 77, correlativo = 1235, idRetiro = 1;
 const efectivo = (c: Caja) => c.inicial + c.ventas.filter(v => !v.anulada).reduce((t, v) => t + v.efectivo, 0) - c.retiros.reduce((t, r) => t + r.monto, 0);
 const laCaja = () => { if (!caja) throw new ErrorCys('PRIMERO_ABRI_LA_CAJA'); return caja; };
+
+// ---- Historial inventado para el informe: ventas de los últimos dos años, iguales en cada carga ----
+interface Linea { v: number; p: number; q: number; vendido: number; costo: number; iva: number; com: number }
+const VENDEDORES = ['Marcos', 'Sofía', 'Venta en caja'];
+const isoDe = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const fechaDe = (t: string) => { const [y, m, d] = t.split('-').map(Number); return new Date(y, m - 1, d); };
+const azar = (semilla: number) => () => { semilla = (semilla * 1103515245 + 12345) % 2147483648; return semilla / 2147483648; };
+const DIAS = new Map<string, { facturas: number; lineas: Linea[] }>();
+function ventasDel(dia: string) {
+  let r = DIAS.get(dia);
+  if (r) return r;
+  const f = fechaDe(dia), hoy = new Date();
+  r = { facturas: 0, lineas: [] };
+  if (f <= hoy && f.getDay() !== 0 && (hoy.getTime() - f.getTime()) < 731 * 864e5) {
+    const a = azar(f.getFullYear() * 400 + f.getMonth() * 32 + f.getDate());
+    r.facturas = 6 + Math.floor(a() * 13);
+    for (let n = 0; n < r.facturas; n++) {
+      const v = Math.floor(a() * 3);
+      for (let k = 1 + Math.floor(a() * 4); k > 0; k--) {
+        const p = Math.floor(a() * PRODUCTOS.length), pr = PRODUCTOS[p], q = 2 + Math.floor(a() * 22);
+        const vendido = pr.precio * q, costo = Math.round(vendido * (0.78 + a() * 0.08));
+        const iva = pr.iva ? Math.round((vendido - costo) / (pr.iva === 10 ? 11 : 21)) : 0;
+        const com = v === 2 ? 0 : Math.round(vendido * 0.02);
+        r.lineas.push({ v, p, q, vendido, costo, iva, com });
+      }
+    }
+  }
+  DIAS.set(dia, r);
+  return r;
+}
+/** Gastos fijos de cada mes, cargados en su día. */
+function gastosDel(dia: string) {
+  const f = fechaDe(dia), a = azar(f.getFullYear() * 13 + f.getMonth());
+  if (f > new Date()) return 0;
+  return ({ 1: 2500000, 5: 600000 + Math.round(a() * 300) * 1000, 10: 6000000, 15: 700000 + Math.round(a() * 400) * 1000 } as Record<number, number>)[f.getDate()] ?? 0;
+}
 
 export const datosPrueba: Datos = {
   async sesion() { const c = yo(); return c ? publica(c) : null; },
@@ -156,5 +192,44 @@ export const datosPrueba: Datos = {
     if (!(contado >= 0)) throw new ErrorCys('CONTA_EL_EFECTIVO');
     laCaja();
     caja = null;
+  },
+
+  async informe(desde: string, hasta: string, por: Agrupar): Promise<Informe> {
+    await espera();
+    if (yo()?.rol !== 'administrador') return { negocio: NEGOCIO.nombre, desde, hasta, por, filas: [], vendedores: [], productos: [] };
+    const d0 = fechaDe(desde), d1 = fechaDe(hasta), largo = Math.round((d1.getTime() - d0.getTime()) / 864e5);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || !/^\d{4}-\d{2}-\d{2}$/.test(hasta) || largo < 0) throw new ErrorCys('FECHAS_MAL');
+    if ((por === 'dia' && largo > 366) || largo > 3660) throw new ErrorCys('RANGO_MUY_LARGO');
+    const filas = new Map<string, FilaInforme>(), ven = new Map<number, { f: number; v: number; g: number; c: number }>();
+    const pro = new Map<number, { u: number; v: number; g: number }>();
+    const llave = (t: string) => (por === 'mes' ? t.slice(0, 8) + '01' : t);
+    for (const x = por === 'mes' ? new Date(d0.getFullYear(), d0.getMonth(), 1) : new Date(d0); x <= d1;
+      por === 'mes' ? x.setMonth(x.getMonth() + 1) : x.setDate(x.getDate() + 1)) {
+      filas.set(isoDe(x), { periodo: isoDe(x), facturas: 0, vendido: 0, costo: 0, iva: 0, comision: 0, ganancia: 0, gastos: 0, limpia: 0 });
+    }
+    for (const x = new Date(d0); x <= d1; x.setDate(x.getDate() + 1)) {
+      const dia = isoDe(x), f = filas.get(llave(dia))!, r = ventasDel(dia);
+      f.facturas += r.facturas;
+      f.gastos += gastosDel(dia);
+      for (const l of r.lineas) {
+        const g = l.vendido - l.costo - l.iva - l.com;
+        f.vendido += l.vendido; f.costo += l.costo; f.iva += l.iva; f.comision += l.com;
+        const e = ven.get(l.v) ?? { f: 0, v: 0, g: 0, c: 0 }; e.v += l.vendido; e.g += g; e.c += l.com; ven.set(l.v, e);
+        const p = pro.get(l.p) ?? { u: 0, v: 0, g: 0 }; p.u += l.q; p.v += l.vendido; p.g += g; pro.set(l.p, p);
+      }
+      // facturas por vendedor: una por cada vez que empieza otra venta del mismo vendedor
+      r.lineas.forEach((l, i) => { if (i === 0 || r.lineas[i - 1].v !== l.v) ven.get(l.v)!.f++; });
+    }
+    for (const f of filas.values()) { f.ganancia = f.vendido - f.costo - f.iva - f.comision; f.limpia = f.ganancia - f.gastos; }
+    const total = [...ven.values()].reduce((t, e) => t + e.v, 0);
+    return {
+      negocio: NEGOCIO.nombre, desde, hasta, por, filas: [...filas.values()],
+      vendedores: [...ven].sort((a, b) => b[1].v - a[1].v).map(([i, e]) => ({
+        vendedor: VENDEDORES[i], facturas: e.f, vendido: e.v, ganancia: e.g, comision: e.c, parte: total ? Math.round(1000 * e.v / total) / 10 : 0,
+      })),
+      productos: [...pro].filter(x => x[1].u > 0).sort((a, b) => b[1].v - a[1].v).slice(0, 100).map(([i, p], n) => ({
+        puesto: n + 1, producto: PRODUCTOS[i].nombre, unidades: p.u, vendido: p.v, ganancia: p.g,
+      })),
+    };
   },
 };

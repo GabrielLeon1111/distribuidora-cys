@@ -79,6 +79,9 @@ Tiene tres partes:
 - **Administrador:** resumen con ganancia real (descuenta costo, IVA y comisión), cierres de caja
   con su diferencia, inventario con costo promedio ponderado, gastos por mes, empleados, clientes,
   permisos y registro de actividad.
+- **Ventas y ganancias:** informe del administrador por día, por mes o entre dos fechas, con lo
+  vendido, costo, IVA a pagar, comisión, gastos y ganancia limpia, por vendedor y por producto.
+  Se descarga en Excel (con números que se pueden sumar) y en PDF.
 - **App del vendedor:** pedidos sin señal que se envían solos al volver la conexión, su comisión
   y sus clientes.
 
@@ -134,6 +137,7 @@ db/
   03_funciones.sql       operaciones del servidor
   04_consultas.sql       listas, detalle y paginación
   05_correcciones.sql    cambios acordados con el cliente (ver REVISION_BASE.md)
+  06_informes.sql        informe de ventas y ganancias por día o por mes
 pruebas/                 recargar.sh, seg.py (accesos), flu.py (operaciones), pag.py (paginación)
 diseno/                  prototipo aprobado (index.html), mapa de tablas y capturas
 web/
@@ -141,6 +145,7 @@ web/
   src/marco/             menú, título, ventanas y tema
   src/pantallas/         ingreso
   src/caja/              módulo 2: caja
+  src/informes/          ventas y ganancias, con descarga en Excel y PDF
   capturas/              capturas por módulo y comparaciones con el prototipo
 docs/capturas/           capturas de este README
 CyS_Guia_de_pantallas.pdf  qué construir, pantalla por pantalla
@@ -162,8 +167,9 @@ Compilar: `npm run build` (revisa los tipos y genera `web/dist`).
 
 ## Base de datos (Supabase)
 
-Los archivos de `db/` se cargan en orden (01 a 05). Ya están aplicados en el proyecto de Supabase
-de CyS. Todo cambio nuevo va en un archivo nuevo (`06_...sql`); los anteriores no se editan.
+Los archivos de `db/` se cargan en orden (01 a 06). Del 01 al 05 ya están aplicados en el proyecto
+de Supabase de CyS; el 06 está probado en una base local y falta aplicarlo. Todo cambio nuevo va
+en un archivo nuevo (`07_...sql`); los anteriores no se editan.
 
 La web usa solo la clave pública (anon). La clave `service_role` nunca va en `web/` ni en `app/`.
 
@@ -192,7 +198,7 @@ La web usa solo la clave pública (anon). La clave `service_role` nunca va en `w
 | 3 | Preparar pedidos | Falta |
 | 4 | Facturar pedidos y recibir cobros | Falta |
 | 5 | Devoluciones e historial del cajero | Falta |
-| 6 | Administrador: resumen, cajas, inventario, gastos | Falta |
+| 6 | Administrador: resumen, cajas, inventario, gastos | Ventas y ganancias hecho (Excel y PDF); el resto falta |
 | 7 | Administrador: empleados, clientes, datos y seguridad | Falta |
 | 8 | App del vendedor (Flutter) | Falta |
 

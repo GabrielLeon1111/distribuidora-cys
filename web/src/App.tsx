@@ -6,6 +6,7 @@ import { useVista } from './marco/usos';
 import { Ingreso } from './pantallas/Ingreso';
 import { Pendiente, SinAcceso } from './pantallas/Pendiente';
 import { Caja } from './caja/Caja';
+import { Informe } from './informes/Informe';
 
 export function App() {
   const [cuenta, setCuenta] = useState<Cuenta | null | undefined>(undefined);
@@ -36,6 +37,7 @@ export function App() {
   return (
     <Marco cuenta={cuenta} vista={vista} irA={irA} titulo={titulo} chip={chip} contadores={contadores} alSalir={salir}>
       {vista === 'caja' ? <Caja cuenta={cuenta} alCambiar={c => setCaja(x => ({ abierta: c?.numero ?? null, proxima: x?.proxima ?? 0 }))} />
+        : vista === 'resu' ? <Informe />
         : vista ? <Pendiente modulo={MODULO[vista]} /> : <SinAcceso />}
     </Marco>
   );

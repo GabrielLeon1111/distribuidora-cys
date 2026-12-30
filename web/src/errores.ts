@@ -29,6 +29,9 @@ const TEXTOS: Record<string, string | ((d?: string) => string)> = {
   SOLO_SE_ANULA_CON_LA_MISMA_CAJA_ABIERTA: 'Solo se pueden anular las facturas emitidas en esta caja.',
   YA_TIENE_UNA_DEVOLUCION: 'Esa factura ya tiene una devolución: no se puede anular.',
   CONTA_EL_EFECTIVO: 'Contá el efectivo.',
+  // informe
+  FECHAS_MAL: 'Revisá las fechas: «Desde» tiene que ser antes que «Hasta».',
+  RANGO_MUY_LARGO: 'Por día se ve hasta un año. Para más tiempo elegí «Por mes».',
 };
 
 export const mensaje = (e: unknown) => {

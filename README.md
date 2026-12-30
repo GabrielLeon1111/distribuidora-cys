@@ -80,8 +80,12 @@ Tiene tres partes:
   con su diferencia, inventario con costo promedio ponderado, gastos por mes, empleados, clientes,
   permisos y registro de actividad.
 - **Ventas y ganancias:** informe del administrador por día, por mes o entre dos fechas, con lo
-  vendido, costo, IVA a pagar, comisión, gastos y ganancia limpia, por vendedor y por producto.
-  Se descarga en Excel (con números que se pueden sumar) y en PDF.
+  vendido, costo, ganancia bruta, IVA a pagar, comisión, gastos y ganancia neta, por vendedor, por
+  producto y por tipo de gasto. Se descarga en Excel (con números que se pueden sumar) y en PDF.
+- **Comisiones y pagos:** lo que ganó cada vendedor, lo pagado y el saldo. Pagar, adelantar (puede
+  quedar en contra y se descuenta de lo próximo) y pagar sueldos u otros pagos a cualquier empleado,
+  desde una caja abierta o por fuera. Cada pago aparece en Gastos al instante; la comisión se
+  descuenta una sola vez.
 - **App del vendedor:** pedidos sin señal que se envían solos al volver la conexión, su comisión
   y sus clientes.
 
@@ -137,7 +141,7 @@ db/
   03_funciones.sql       operaciones del servidor
   04_consultas.sql       listas, detalle y paginación
   05_correcciones.sql    cambios acordados con el cliente (ver REVISION_BASE.md)
-  06_informes.sql        informe de ventas y ganancias por día o por mes
+  06_informes_y_pagos.sql  pagos a empleados e informe de ventas y ganancias
 pruebas/                 recargar.sh, seg.py (accesos), flu.py (operaciones), pag.py (paginación)
 diseno/                  prototipo aprobado (index.html), mapa de tablas y capturas
 web/
@@ -146,6 +150,7 @@ web/
   src/pantallas/         ingreso
   src/caja/              módulo 2: caja
   src/informes/          ventas y ganancias, con descarga en Excel y PDF
+  src/pagos/             comisiones y pagos a empleados
   capturas/              capturas por módulo y comparaciones con el prototipo
 docs/capturas/           capturas de este README
 CyS_Guia_de_pantallas.pdf  qué construir, pantalla por pantalla
@@ -198,7 +203,7 @@ La web usa solo la clave pública (anon). La clave `service_role` nunca va en `w
 | 3 | Preparar pedidos | Falta |
 | 4 | Facturar pedidos y recibir cobros | Falta |
 | 5 | Devoluciones e historial del cajero | Falta |
-| 6 | Administrador: resumen, cajas, inventario, gastos | Ventas y ganancias hecho (Excel y PDF); el resto falta |
+| 6 | Administrador: resumen, cajas, inventario, gastos | Hechos: ventas y ganancias (Excel y PDF), comisiones y pagos. Falta el resto |
 | 7 | Administrador: empleados, clientes, datos y seguridad | Falta |
 | 8 | App del vendedor (Flutter) | Falta |
 

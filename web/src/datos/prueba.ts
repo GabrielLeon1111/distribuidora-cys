@@ -4,6 +4,7 @@
 import {
   ErrorCys, type CajaAbierta, type Cliente, type Contadores, type Cuenta, type Datos, type FacturaDeCaja,
   type Negocio, type Producto, type Retiro, type Rol, type Agrupar, type FilaInforme, type Informe,
+  type ComisionEmpleado, type PagoEmpleado, type TipoPago, type CajaParaPagar,
 } from './tipos';
 
 const CUENTAS: (Cuenta & { clave: string; bloqueada?: boolean })[] = [
@@ -85,11 +86,49 @@ function ventasDel(dia: string) {
   return r;
 }
 /** Gastos fijos de cada mes, cargados en su día. */
-function gastosDel(dia: string) {
+function gastosFijos(dia: string) {
   const f = fechaDe(dia), a = azar(f.getFullYear() * 13 + f.getMonth());
-  if (f > new Date()) return 0;
-  return ({ 1: 2500000, 5: 600000 + Math.round(a() * 300) * 1000, 10: 6000000, 15: 700000 + Math.round(a() * 400) * 1000 } as Record<number, number>)[f.getDate()] ?? 0;
+  if (f > new Date()) return [] as [string, number][];
+  const d = f.getDate();
+  return ([[1, 'Alquiler', 2500000], [5, 'Luz', 600000 + Math.round(a() * 300) * 1000], [15, 'Combustible', 700000 + Math.round(a() * 400) * 1000]] as [number, string, number][])
+    .filter(x => x[0] === d).map(x => [x[1], x[2]] as [string, number]);
 }
+
+// ---- Empleados y sus pagos (comisiones, adelantos, sueldos) ----
+const EMPLEADOS: { id: number; nombre: string; rol: Rol; v?: number }[] = [
+  { id: 4, nombre: 'Marcos', rol: 'vendedor', v: 0 }, { id: 5, nombre: 'Sofía', rol: 'vendedor', v: 1 },
+  { id: 2, nombre: 'Ana', rol: 'cajero' }, { id: 6, nombre: 'Pedro', rol: 'cajero' }, { id: 3, nombre: 'Luis', rol: 'preparador' },
+];
+const NOMBRE_PAGO: Record<TipoPago, string> = {
+  comision: 'Comisión', adelanto_comision: 'Adelanto de comisión', sueldo: 'Sueldo', adelanto_sueldo: 'Adelanto de sueldo', otro: 'Pago a empleado',
+};
+interface Pago extends PagoEmpleado { empleadoId: number; dia: string }
+let PAGOS: Pago[] | null = null;
+let idPago = 1;
+/** Comisión ganada por un vendedor por día, con las ventas inventadas. */
+const comisionDelDia = (v: number, dia: string) => ventasDel(dia).lineas.reduce((t, l) => t + (l.v === v ? l.com : 0), 0);
+/** Lo de antes: cada mes pasado se pagó la comisión el día 5 del mes siguiente y los sueldos el día 10. */
+function pagos(): Pago[] {
+  if (PAGOS) return PAGOS;
+  PAGOS = [];
+  const hoy = new Date(), ini = new Date(hoy.getFullYear(), hoy.getMonth() - 24, 1);
+  for (const m = new Date(ini); m < new Date(hoy.getFullYear(), hoy.getMonth(), 1); m.setMonth(m.getMonth() + 1)) {
+    const fin = new Date(m.getFullYear(), m.getMonth() + 1, 0), d5 = new Date(m.getFullYear(), m.getMonth() + 1, 5), d10 = new Date(m.getFullYear(), m.getMonth() + 1, 10);
+    for (const e of EMPLEADOS) {
+      if (e.v !== undefined && d5 <= hoy) {
+        let t = 0;
+        for (const x = new Date(m); x <= fin; x.setDate(x.getDate() + 1)) t += comisionDelDia(e.v, isoDe(x));
+        if (t > 0) PAGOS.push({ id: idPago++, empleadoId: e.id, tipo: 'comision', monto: t, detalle: null, cajaId: null, pagadoPor: 'Administrador', fecha: isoDe(d5) + 'T09:00', dia: isoDe(d5) });
+      }
+      if (e.v === undefined && e.id !== 6 && d10 <= hoy) {
+        PAGOS.push({ id: idPago++, empleadoId: e.id, tipo: 'sueldo', monto: e.rol === 'cajero' ? 2900000 : 2700000, detalle: null, cajaId: null, pagadoPor: 'Administrador', fecha: isoDe(d10) + 'T09:00', dia: isoDe(d10) });
+      }
+    }
+  }
+  return PAGOS;
+}
+/** Caja abierta para pagar cuando esta sesión no abrió ninguna. */
+const CAJA_DEMO = { id: 76, cajero: 'Ana', efectivo: 1250000 };
 
 export const datosPrueba: Datos = {
   async sesion() { const c = yo(); return c ? publica(c) : null; },
@@ -196,21 +235,30 @@ export const datosPrueba: Datos = {
 
   async informe(desde: string, hasta: string, por: Agrupar): Promise<Informe> {
     await espera();
-    if (yo()?.rol !== 'administrador') return { negocio: NEGOCIO.nombre, desde, hasta, por, filas: [], vendedores: [], productos: [] };
+    const vacio: Informe = { negocio: NEGOCIO.nombre, desde, hasta, por, filas: [], vendedores: [], productos: [], gastos: [] };
     const d0 = fechaDe(desde), d1 = fechaDe(hasta), largo = Math.round((d1.getTime() - d0.getTime()) / 864e5);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || !/^\d{4}-\d{2}-\d{2}$/.test(hasta) || largo < 0) throw new ErrorCys('FECHAS_MAL');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || !/^\d{4}-\d{2}-\d{2}$/.test(hasta) || !(largo >= 0)) throw new ErrorCys('FECHAS_MAL');
     if ((por === 'dia' && largo > 366) || largo > 3660) throw new ErrorCys('RANGO_MUY_LARGO');
+    if (yo()?.rol !== 'administrador') return vacio;
     const filas = new Map<string, FilaInforme>(), ven = new Map<number, { f: number; v: number; g: number; c: number }>();
-    const pro = new Map<number, { u: number; v: number; g: number }>();
+    const pro = new Map<number, { u: number; v: number; g: number }>(), gas = new Map<string, { n: number; m: number; d: boolean }>();
     const llave = (t: string) => (por === 'mes' ? t.slice(0, 8) + '01' : t);
+    const gasto = (f: FilaInforme, tipo: string, m: number, descontado: boolean) => {
+      if (descontado) f.comisionesPagadas += m; else f.gastos += m;
+      const k = tipo + (descontado ? '|d' : ''), g = gas.get(k) ?? { n: 0, m: 0, d: descontado };
+      g.n++; g.m += m; gas.set(k, g);
+    };
     for (const x = por === 'mes' ? new Date(d0.getFullYear(), d0.getMonth(), 1) : new Date(d0); x <= d1;
       por === 'mes' ? x.setMonth(x.getMonth() + 1) : x.setDate(x.getDate() + 1)) {
-      filas.set(isoDe(x), { periodo: isoDe(x), facturas: 0, vendido: 0, costo: 0, iva: 0, comision: 0, ganancia: 0, gastos: 0, limpia: 0 });
+      filas.set(isoDe(x), { periodo: isoDe(x), facturas: 0, vendido: 0, costo: 0, bruta: 0, iva: 0, comision: 0, gastos: 0, neta: 0, comisionesPagadas: 0 });
     }
+    const porDia = new Map<string, Pago[]>();
+    for (const p of pagos()) porDia.set(p.dia, [...(porDia.get(p.dia) ?? []), p]);
     for (const x = new Date(d0); x <= d1; x.setDate(x.getDate() + 1)) {
       const dia = isoDe(x), f = filas.get(llave(dia))!, r = ventasDel(dia);
       f.facturas += r.facturas;
-      f.gastos += gastosDel(dia);
+      for (const [t, m] of gastosFijos(dia)) gasto(f, t, m, false);
+      for (const p of porDia.get(dia) ?? []) gasto(f, NOMBRE_PAGO[p.tipo], p.monto, p.tipo === 'comision' || p.tipo === 'adelanto_comision');
       for (const l of r.lineas) {
         const g = l.vendido - l.costo - l.iva - l.com;
         f.vendido += l.vendido; f.costo += l.costo; f.iva += l.iva; f.comision += l.com;
@@ -220,16 +268,80 @@ export const datosPrueba: Datos = {
       // facturas por vendedor: una por cada vez que empieza otra venta del mismo vendedor
       r.lineas.forEach((l, i) => { if (i === 0 || r.lineas[i - 1].v !== l.v) ven.get(l.v)!.f++; });
     }
-    for (const f of filas.values()) { f.ganancia = f.vendido - f.costo - f.iva - f.comision; f.limpia = f.ganancia - f.gastos; }
+    for (const f of filas.values()) { f.bruta = f.vendido - f.costo; f.neta = f.bruta - f.iva - f.comision - f.gastos; }
     const total = [...ven.values()].reduce((t, e) => t + e.v, 0);
     return {
-      negocio: NEGOCIO.nombre, desde, hasta, por, filas: [...filas.values()],
+      ...vacio, filas: [...filas.values()],
       vendedores: [...ven].sort((a, b) => b[1].v - a[1].v).map(([i, e]) => ({
         vendedor: VENDEDORES[i], facturas: e.f, vendido: e.v, ganancia: e.g, comision: e.c, parte: total ? Math.round(1000 * e.v / total) / 10 : 0,
       })),
       productos: [...pro].filter(x => x[1].u > 0).sort((a, b) => b[1].v - a[1].v).slice(0, 100).map(([i, p], n) => ({
         puesto: n + 1, producto: PRODUCTOS[i].nombre, unidades: p.u, vendido: p.v, ganancia: p.g,
       })),
+      gastos: [...gas].map(([k, g]) => ({ tipo: k.replace('|d', ''), cantidad: g.n, monto: g.m, yaDescontado: g.d }))
+        .sort((a, b) => Number(a.yaDescontado) - Number(b.yaDescontado) || b.monto - a.monto),
     };
+  },
+
+  // ---- Comisiones y pagos a empleados ----
+  async comisiones(): Promise<ComisionEmpleado[]> {
+    await espera();
+    if (yo()?.rol !== 'administrador') return [];
+    const hoy = new Date(), mes = isoDe(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
+    return EMPLEADOS.map(e => {
+      let ganada = 0, ganadaMes = 0;
+      if (e.v !== undefined) for (const x = new Date(hoy.getFullYear(), hoy.getMonth() - 24, 1); x <= hoy; x.setDate(x.getDate() + 1)) {
+        const dia = isoDe(x), c = comisionDelDia(e.v, dia);
+        ganada += c; if (dia >= mes) ganadaMes += c;
+      }
+      const mios = pagos().filter(p => p.empleadoId === e.id);
+      const pagado = mios.filter(p => p.tipo === 'comision' || p.tipo === 'adelanto_comision').reduce((t, p) => t + p.monto, 0);
+      return {
+        id: e.id, nombre: e.nombre, rol: e.rol, ganada, ganadaMes, porCobrar: e.v === undefined ? 0 : Math.round(ganadaMes * 0.35),
+        pagado, saldo: ganada - pagado, ultimoPago: mios.length ? mios[mios.length - 1].fecha : null,
+      };
+    });
+  },
+  async pagosDeEmpleado(empleadoId) {
+    await espera();
+    if (yo()?.rol !== 'administrador') return [];
+    return pagos().filter(p => p.empleadoId === empleadoId).slice(-50).reverse()
+      .map(({ empleadoId: _e, dia: _d, ...p }) => p);
+  },
+  async cajasAbiertas(): Promise<CajaParaPagar[]> {
+    await espera();
+    if (yo()?.rol !== 'administrador') return [];
+    return caja ? [{ id: caja.numero, cajero: 'Ana', efectivo: efectivo(caja) }] : [{ ...CAJA_DEMO }];
+  },
+  async pagarEmpleado({ empleadoId, tipo, monto, cajaId, detalle }) {
+    await espera();
+    if (yo()?.rol !== 'administrador') throw new ErrorCys('NO_AUTORIZADO');
+    const det = detalle.trim();
+    if (!tipo || !NOMBRE_PAGO[tipo]) throw new ErrorCys('ELEGI_EL_TIPO_DE_PAGO');
+    if (!Number.isInteger(monto) || monto <= 0) throw new ErrorCys('ESCRIBI_EL_MONTO');
+    if (monto > 1000000000) throw new ErrorCys('MONTO_MUY_GRANDE');
+    if (det.length > 120) throw new ErrorCys('DETALLE_MUY_LARGO');
+    if (tipo === 'otro' && !det) throw new ErrorCys('FALTA_EL_DETALLE');
+    const e = EMPLEADOS.find(x => x.id === empleadoId);
+    if (!e) throw new ErrorCys('EMPLEADO_NO_ENCONTRADO');
+    if ((tipo === 'comision' || tipo === 'adelanto_comision') && e.rol !== 'vendedor') throw new ErrorCys('SOLO_LOS_VENDEDORES_TIENEN_COMISION');
+    if (tipo === 'comision') {
+      const s = (await this.comisiones()).find(x => x.id === empleadoId)!.saldo;
+      if (monto > s) throw new ErrorCys('MAS_DE_LO_QUE_SE_LE_DEBE', String(Math.max(s, 0)));
+    }
+    if (cajaId !== null) {
+      const c = caja && caja.numero === cajaId ? caja : CAJA_DEMO.id === cajaId && !caja ? null : undefined;
+      if (c === undefined) throw new ErrorCys('ESA_CAJA_NO_ESTA_ABIERTA');
+      const hay = c ? efectivo(c) : CAJA_DEMO.efectivo;
+      if (monto > hay) throw new ErrorCys('NO_HAY_SUFICIENTE_EFECTIVO');
+      if (c) c.retiros.push({ id: idRetiro++, cajaId: c.numero, monto, fecha: hora(), motivo: `${NOMBRE_PAGO[tipo]} a ${e.nombre}`, cajero: yo()!.nombre, entregadoA: e.nombre, negocio: NEGOCIO.nombre, ruc: NEGOCIO.ruc });
+      else CAJA_DEMO.efectivo -= monto;
+    }
+    const ahora = new Date(), p: Pago = {
+      id: idPago++, empleadoId, tipo, monto, detalle: det || null, cajaId, pagadoPor: yo()!.nombre,
+      fecha: `${isoDe(ahora)}T${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`, dia: isoDe(ahora),
+    };
+    pagos().push(p);
+    return p.id;
   },
 };

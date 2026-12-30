@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { datos, type Agrupar, type Informe as InformeT } from '../datos';
 import { mensaje } from '../errores';
 import { gs } from '../caja/util';
-import { COLUMNAS, descargarExcel, descargarPdf, nombreMes, periodo, rango, totales } from './exportar';
+import { COLS, COLUMNAS, FORMULA, descargarExcel, descargarPdf, nombreMes, periodo, rango, totales } from './exportar';
 
 type Modo = 'hoy' | 'ayer' | 'mes' | 'mesp' | 'unmes' | 'fechas';
 const MODOS: [Modo, string][] = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['mes', 'Este mes'], ['mesp', 'Mes pasado'], ['unmes', 'Elegir mes'], ['fechas', 'Elegir fechas']];
@@ -94,44 +94,31 @@ export function Informe() {
         <>
           <div className="k3 k4" style={{ opacity: cargando ? 0.5 : 1 }}>
             <div><span>Se vendió</span><b>{gs(t.vendido)}</b><small>{t.facturas} factura{t.facturas === 1 ? '' : 's'} · {rango(inf)}</small></div>
-            <div><span>Gastos</span><b>{gs(t.gastos)}</b><small>Por la fecha en que se cargaron</small></div>
-            <div><span>Ganancia de las ventas</span><b>{sg(t.ganancia)}</b><small>Sin costo, IVA ni comisión</small></div>
-            <div className={`osc ${t.limpia < 0 ? 'men' : ''}`}><span>Ganancia limpia</span><b>{sg(t.limpia)}</b><small>Ya sin costos, comisión, IVA ni gastos</small></div>
+            <div><span>Ganancia bruta</span><b>{sg(t.bruta)}</b><small>Lo vendido menos el costo</small></div>
+            <div><span>Gastos</span><b>{gs(t.gastos)}</b><small>{t.comisionesPagadas ? `Más ${gs(t.comisionesPagadas)} de comisiones pagadas, que no se restan otra vez` : 'Por la fecha en que se cargaron'}</small></div>
+            <div className={`osc ${t.neta < 0 ? 'men' : ''}`}><span>Ganancia neta</span><b>{sg(t.neta)}</b><small>Ya sin costo, IVA, comisión ni gastos</small></div>
           </div>
 
           <div className="card" style={{ opacity: cargando ? 0.5 : 1 }}>
             <table className="inv tl">
               <thead><tr><th>{inf.por === 'mes' ? 'Mes' : 'Día'}</th>{COLUMNAS.map(c => <th key={c} className="n">{c}</th>)}</tr></thead>
               <tbody>
-                {inf.filas.map(f => (
-                  <tr key={f.periodo}>
-                    <td className="nm">{periodo(f, inf.por)}</td>
-                    <td className="n" data-l="Facturas">{f.facturas}</td>
-                    <td className="n" data-l="Se vendió">{gs(f.vendido)}</td>
-                    <td className="n" data-l="Costo">{gs(f.costo)}</td>
-                    <td className="n" data-l="IVA a pagar">{gs(f.iva)}</td>
-                    <td className="n" data-l="Comisión">{gs(f.comision)}</td>
-                    <td className={`n ${f.ganancia < 0 ? 'neg' : ''}`} data-l="Ganancia de las ventas">{sg(f.ganancia)}</td>
-                    <td className="n" data-l="Gastos">{gs(f.gastos)}</td>
-                    <td className={`n ${f.limpia < 0 ? 'neg' : 'pos2'}`} data-l="Ganancia limpia">{sg(f.limpia)}</td>
+                {[...inf.filas.map(f => ({ ...f, total: false })), { ...t, periodo: '', total: true }].map(f => (
+                  <tr key={f.total ? 'total' : f.periodo} className={f.total ? 'inf-t' : ''}>
+                    <td className="nm">{f.total ? <b>Total</b> : periodo(f, inf.por)}</td>
+                    {COLS.map(([k, n]) => {
+                      const v = f[k], dinero = k !== 'facturas', ganancia = k === 'bruta' || k === 'neta';
+                      const txt = !dinero ? String(v) : ganancia ? sg(v) : gs(v);
+                      return <td key={k} data-l={n} className={`n ${ganancia && v < 0 ? 'neg' : k === 'neta' ? 'pos2' : ''}`}>{f.total ? <b>{txt}</b> : txt}</td>;
+                    })}
                   </tr>
                 ))}
-                <tr className="inf-t">
-                  <td className="nm"><b>Total</b></td>
-                  <td className="n" data-l="Facturas"><b>{t.facturas}</b></td>
-                  <td className="n" data-l="Se vendió"><b>{gs(t.vendido)}</b></td>
-                  <td className="n" data-l="Costo"><b>{gs(t.costo)}</b></td>
-                  <td className="n" data-l="IVA a pagar"><b>{gs(t.iva)}</b></td>
-                  <td className="n" data-l="Comisión"><b>{gs(t.comision)}</b></td>
-                  <td className={`n ${t.ganancia < 0 ? 'neg' : ''}`} data-l="Ganancia de las ventas"><b>{sg(t.ganancia)}</b></td>
-                  <td className="n" data-l="Gastos"><b>{gs(t.gastos)}</b></td>
-                  <td className={`n ${t.limpia < 0 ? 'neg' : 'pos2'}`} data-l="Ganancia limpia"><b>{sg(t.limpia)}</b></td>
-                </tr>
               </tbody>
             </table>
+            <p className="mut" style={{ margin: '10px 0 0', fontSize: 13 }}>{FORMULA}</p>
           </div>
 
-          <div className="g3 igu" style={{ opacity: cargando ? 0.5 : 1 }}>
+          <div className="g3" style={{ opacity: cargando ? 0.5 : 1 }}>
             <div className="card">
               <h2 className="ta">Por vendedor</h2>
               {inf.vendedores.length ? (
@@ -155,6 +142,23 @@ export function Informe() {
                 </table>
               ) : <p className="mut">No hay ventas en estas fechas.</p>}
               {inf.productos.length > 10 && <p className="mut" style={{ marginBottom: 0 }}>El Excel y el PDF traen los {inf.productos.length}.</p>}
+            </div>
+            <div className="card">
+              <h2 className="ta">Gastos</h2>
+              {inf.gastos.length ? (
+                <table>
+                  <thead><tr><th>Tipo</th><th className="n">Monto</th></tr></thead>
+                  <tbody>
+                    {inf.gastos.filter(g => !g.yaDescontado).map(g => (
+                      <tr key={g.tipo}><td>{g.tipo}{g.cantidad > 1 && <small className="mut" style={{ display: 'block' }}>{g.cantidad} pagos</small>}</td><td className="n">{gs(g.monto)}</td></tr>
+                    ))}
+                    <tr className="inf-t"><td><b>Se resta</b></td><td className="n"><b>{gs(t.gastos)}</b></td></tr>
+                    {inf.gastos.filter(g => g.yaDescontado).map(g => (
+                      <tr key={g.tipo + 'd'}><td>{g.tipo}<small className="mut" style={{ display: 'block' }}>No se resta: ya salió de cada venta</small></td><td className="n mut">{gs(g.monto)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : <p className="mut">No hay gastos en estas fechas.</p>}
             </div>
           </div>
         </>

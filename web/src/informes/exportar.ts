@@ -16,13 +16,26 @@ export const periodo = (f: FilaInforme, por: Informe['por']) => {
 export const rango = (i: Informe) => (i.desde === i.hasta ? fechaCorta(i.desde) : `Del ${fechaCorta(i.desde)} al ${fechaCorta(i.hasta)}`)
   + (i.por === 'mes' ? ' · por mes' : ' · por día');
 
-export const COLUMNAS = ['Facturas', 'Se vendió', 'Costo', 'IVA a pagar', 'Comisión', 'Ganancia de las ventas', 'Gastos', 'Ganancia limpia'] as const;
-const valores = (f: Omit<FilaInforme, 'periodo'>) => [f.facturas, f.vendido, f.costo, f.iva, f.comision, f.ganancia, f.gastos, f.limpia];
+type Montos = Omit<FilaInforme, 'periodo'>;
+/** Columnas del informe, en el orden de la pantalla, el Excel y el PDF. */
+export const COLS: [Exclude<keyof Montos, 'comisionesPagadas'>, string][] = [
+  ['facturas', 'Facturas'], ['vendido', 'Se vendió'], ['costo', 'Costo'], ['bruta', 'Ganancia bruta'],
+  ['iva', 'IVA a pagar'], ['comision', 'Comisión'], ['gastos', 'Gastos'], ['neta', 'Ganancia neta'],
+];
+export const COLUMNAS = COLS.map(c => c[1]);
+const valores = (f: Montos) => COLS.map(([k]) => f[k]);
+export const FORMULA = 'Ganancia bruta = se vendió − costo. Ganancia neta = bruta − IVA a pagar − comisión − gastos. '
+  + 'Las comisiones pagadas figuran en gastos pero no se restan de nuevo: ya salieron de la ganancia en cada venta.';
 
-export const totales = (i: Informe): Omit<FilaInforme, 'periodo'> => i.filas.reduce((t, f) => ({
-  facturas: t.facturas + f.facturas, vendido: t.vendido + f.vendido, costo: t.costo + f.costo, iva: t.iva + f.iva,
-  comision: t.comision + f.comision, ganancia: t.ganancia + f.ganancia, gastos: t.gastos + f.gastos, limpia: t.limpia + f.limpia,
-}), { facturas: 0, vendido: 0, costo: 0, iva: 0, comision: 0, ganancia: 0, gastos: 0, limpia: 0 });
+export const totales = (i: Informe): Montos => i.filas.reduce((t, f) => ({
+  facturas: t.facturas + f.facturas, vendido: t.vendido + f.vendido, costo: t.costo + f.costo, bruta: t.bruta + f.bruta,
+  iva: t.iva + f.iva, comision: t.comision + f.comision, gastos: t.gastos + f.gastos, neta: t.neta + f.neta,
+  comisionesPagadas: t.comisionesPagadas + f.comisionesPagadas,
+}), { facturas: 0, vendido: 0, costo: 0, bruta: 0, iva: 0, comision: 0, gastos: 0, neta: 0, comisionesPagadas: 0 });
+const gastosFilas = (i: Informe) => [
+  ...i.gastos.filter(g => !g.yaDescontado).map(g => [g.tipo, g.cantidad, g.monto, 'Sí']),
+  ...i.gastos.filter(g => g.yaDescontado).map(g => [g.tipo, g.cantidad, g.monto, 'No: ya salió de cada venta']),
+] as [string, number, number, string][];
 
 const archivo = (i: Informe, ext: string) => `ventas-y-ganancias_${i.desde}_${i.hasta}.${ext}`;
 const ahora = () => new Date().toLocaleString('es-PY', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -43,9 +56,9 @@ export function descargarExcel(i: Informe) {
   const t = totales(i);
   bajar(hacerXlsx([
     {
-      nombre: 'Ventas y ganancias', anchos: [20, 10, 15, 15, 13, 13, 20, 14, 16],
+      nombre: 'Ventas y ganancias', anchos: [20, 10, 15, 15, 16, 13, 13, 14, 16],
       filas: [
-        ...cab('Ventas y ganancias', 'Ganancia de las ventas = se vendió − costo − IVA a pagar − comisión. Ganancia limpia = ganancia − gastos.',
+        ...cab('Ventas y ganancias', FORMULA,
           [i.por === 'mes' ? 'Mes' : 'Día', ...COLUMNAS]),
         ...i.filas.map(f => ({ celdas: [periodo(f, i.por), ...valores(f)] })),
         { celdas: ['Total', ...valores(t)], estilo: 'total' },
@@ -65,6 +78,14 @@ export function descargarExcel(i: Informe) {
         ...i.productos.map(p => ({ celdas: [p.puesto, p.producto, p.unidades, p.vendido, p.ganancia] })),
       ],
     },
+    {
+      nombre: 'Gastos', anchos: [26, 10, 15, 28],
+      filas: [
+        ...cab('Gastos', 'Los pagos a empleados aparecen acá en el momento en que se pagan.', ['Tipo', 'Cantidad', 'Monto', '¿Se resta de la ganancia?']),
+        ...gastosFilas(i).map(g => ({ celdas: g })),
+        { celdas: ['Total que se resta', null, t.gastos], estilo: 'total' },
+      ],
+    },
   ]), archivo(i, 'xlsx'));
 }
 
@@ -81,7 +102,7 @@ export async function descargarPdf(i: Informe) {
   doc.text(`Descargado el ${ahora()}`, ancho - 14, 16, { align: 'right' });
 
   // Cuadros de arriba, como en la pantalla
-  const cuadros: [string, number][] = [['Se vendió', t.vendido], ['Gastos', t.gastos], ['Ganancia de las ventas', t.ganancia], ['Ganancia limpia', t.limpia]];
+  const cuadros: [string, number][] = [['Se vendió', t.vendido], ['Ganancia bruta', t.bruta], ['Gastos', t.gastos], ['Ganancia neta', t.neta]];
   const w = (ancho - 28 - 3 * 4) / 4;
   cuadros.forEach(([n, v], k) => {
     const x = 14 + k * (w + 4), oscuro = k === 3;
@@ -116,7 +137,8 @@ export async function descargarPdf(i: Informe) {
   });
   let y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
   doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...gris)
-    .text('Ganancia de las ventas = se vendió - costo - IVA a pagar - comisión. Ganancia limpia = ganancia de las ventas - gastos.', 14, y + 5);
+    .text(doc.splitTextToSize(FORMULA.replace(/−/g, '-'), ancho - 28), 14, y + 5);
+  y += 6;
 
   const titulo = (s: string) => {
     y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 14;
@@ -135,6 +157,13 @@ export async function descargarPdf(i: Informe) {
     head: [['Puesto', 'Producto', 'Unidades', 'Vendido', 'Ganancia']],
     body: i.productos.map(p => [String(p.puesto), p.producto, gsPdf(p.unidades), gsPdf(p.vendido), gsPdf(p.ganancia)]),
     ...derecha([0, 2, 3, 4]),
+  });
+  if (i.gastos.length) autoTable(doc, {
+    ...estilo, startY: titulo('Gastos'),
+    head: [['Tipo', 'Cantidad', 'Monto', '¿Se resta de la ganancia?']],
+    body: gastosFilas(i).map(g => [g[0], gsPdf(g[1]), gsPdf(g[2]), g[3]]),
+    foot: [['Total que se resta', '', gsPdf(t.gastos), '']],
+    ...derecha([1, 2]),
   });
 
   const n = doc.getNumberOfPages();

@@ -3,7 +3,7 @@ import type { Contadores, Rol } from '../datos';
 
 export type Vista =
   | 'caja' | 'fact' | 'cob' | 'dev' | 'his' | 'prep'
-  | 'resu' | 'cajas' | 'inv' | 'gast' | 'emps' | 'clie' | 'nego' | 'perm' | 'equi' | 'regl' | 'activ';
+  | 'resu' | 'cajas' | 'inv' | 'gast' | 'comi' | 'emps' | 'clie' | 'nego' | 'perm' | 'equi' | 'regl' | 'activ';
 
 export type Grupo = 'ges' | 'seg';
 
@@ -30,7 +30,7 @@ export const MENU: Record<Rol, Opcion[]> = {
 };
 
 export const GRUPOS: Record<Grupo, [Vista, string][]> = {
-  ges: [['gast', 'Gastos'], ['emps', 'Empleados'], ['clie', 'Clientes'], ['nego', 'Datos del negocio']],
+  ges: [['comi', 'Comisiones y pagos'], ['gast', 'Gastos'], ['emps', 'Empleados'], ['clie', 'Clientes'], ['nego', 'Datos del negocio']],
   seg: [['perm', 'Permisos'], ['equi', 'Equipos conectados'], ['regl', 'Reglas'], ['activ', 'Actividad']],
 };
 
@@ -41,7 +41,7 @@ export const INICIO: Record<Rol, Vista | null> = {
 };
 
 export const TITULOS: Record<Vista | 'pos', string> = {
-  gast: 'Gastos', emps: 'Empleados', clie: 'Clientes', nego: 'Datos del negocio', perm: 'Permisos',
+  comi: 'Comisiones y pagos', gast: 'Gastos', emps: 'Empleados', clie: 'Clientes', nego: 'Datos del negocio', perm: 'Permisos',
   equi: 'Equipos conectados', regl: 'Reglas de seguridad', resu: 'Resumen', cajas: 'Cierres de caja',
   activ: 'Actividad', his: 'Historial de facturas', inv: 'Inventario', prep: 'Preparar pedidos',
   fact: 'Facturar pedidos', cob: 'Recibir cobros', dev: 'Devoluciones', pos: 'Cobro', caja: 'Apertura de caja',
@@ -57,7 +57,7 @@ export const PUEDE_VER = (rol: Rol, v: Vista) =>
 
 /** Módulo del pedido en el que se construye cada pantalla. */
 export const MODULO: Record<Vista, number> = {
-  caja: 2, prep: 3, fact: 4, cob: 4, dev: 5, his: 5, resu: 6, cajas: 6, inv: 6, gast: 6,
+  caja: 2, prep: 3, fact: 4, cob: 4, dev: 5, his: 5, resu: 6, cajas: 6, inv: 6, gast: 6, comi: 6,
   emps: 7, clie: 7, nego: 7, perm: 7, equi: 7, regl: 7, activ: 7,
 };
 

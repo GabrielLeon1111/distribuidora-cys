@@ -32,6 +32,18 @@ const TEXTOS: Record<string, string | ((d?: string) => string)> = {
   // informe
   FECHAS_MAL: 'Revisá las fechas: «Desde» tiene que ser antes que «Hasta».',
   RANGO_MUY_LARGO: 'Por día se ve hasta un año. Para más tiempo elegí «Por mes».',
+  // pagos a empleados
+  ELEGI_EL_TIPO_DE_PAGO: 'Elegí qué le pagás.',
+  MONTO_MUY_GRANDE: 'El monto es demasiado grande. Revisalo.',
+  DETALLE_MUY_LARGO: 'El detalle es muy largo: hasta 120 letras.',
+  FALTA_EL_DETALLE: 'Escribí qué le pagás.',
+  EMPLEADO_NO_ENCONTRADO: 'No se encontró ese empleado.',
+  SOLO_LOS_VENDEDORES_TIENEN_COMISION: 'Solo los vendedores tienen comisión.',
+  MAS_DE_LO_QUE_SE_LE_DEBE: d => (Number(d) > 0
+    ? `Se le deben ${gs(Number(d))}. Para darle más, usá «Adelantar».`
+    : 'No se le debe comisión. Para darle dinero, usá «Adelantar».'),
+  ESA_CAJA_NO_ESTA_ABIERTA: 'Esa caja ya se cerró. Elegí otra o pagá por fuera de la caja.',
+  ES_UN_PAGO_A_EMPLEADO: 'Es un pago a un empleado: no se cambia ni se borra.',
 };
 
 export const mensaje = (e: unknown) => {

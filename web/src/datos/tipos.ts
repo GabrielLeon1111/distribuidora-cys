@@ -112,17 +112,40 @@ export interface Datos {
   cerrarCaja(contado: number): Promise<void>;
 
   // ---- Informe de ventas y ganancias (administrador) ----
-  /** informe_ventas + ventas_por_vendedor + productos_mas_vendidos (db/06 y db/04). Fechas AAAA-MM-DD. */
+  /** informe_ventas + informe_gastos (db/06), ventas_por_vendedor y productos_mas_vendidos (db/04). Fechas AAAA-MM-DD. */
   informe(desde: string, hasta: string, por: Agrupar): Promise<Informe>;
+
+  // ---- Comisiones y pagos a empleados (administrador, db/06) ----
+  comisiones(): Promise<ComisionEmpleado[]>;
+  pagosDeEmpleado(empleadoId: number): Promise<PagoEmpleado[]>;
+  /** Cajas abiertas con su efectivo, para pagar desde una de ellas. */
+  cajasAbiertas(): Promise<CajaParaPagar[]>;
+  /** Paga y deja el gasto cargado. cajaId null: por fuera de la caja. Devuelve el número del pago. */
+  pagarEmpleado(p: { empleadoId: number; tipo: TipoPago; monto: number; cajaId: number | null; detalle: string }): Promise<number>;
 }
+
+export type TipoPago = 'comision' | 'adelanto_comision' | 'sueldo' | 'adelanto_sueldo' | 'otro';
+
+/** saldo = ganada − pagado. Negativo: adelanto que queda en contra y se descuenta de lo próximo. */
+export interface ComisionEmpleado {
+  id: number; nombre: string; rol: Rol; ganada: number; ganadaMes: number; porCobrar: number;
+  pagado: number; saldo: number; ultimoPago: string | null;
+}
+
+export interface PagoEmpleado { id: number; tipo: TipoPago; monto: number; detalle: string | null; cajaId: number | null; pagadoPor: string; fecha: string }
+
+export interface CajaParaPagar { id: number; cajero: string; efectivo: number }
 
 export type Agrupar = 'dia' | 'mes';
 
-/** Una fila por día o por mes. Vendido − costo − IVA − comisión = ganancia; ganancia − gastos = limpia. */
+/** Una fila por día o por mes. bruta = vendido − costo; neta = bruta − IVA − comisión − gastos.
+ *  gastos no incluye los pagos de comisión (comisionesPagadas): ya salieron de la ganancia en cada venta. */
 export interface FilaInforme {
-  periodo: string; facturas: number; vendido: number; costo: number; iva: number;
-  comision: number; ganancia: number; gastos: number; limpia: number;
+  periodo: string; facturas: number; vendido: number; costo: number; bruta: number; iva: number;
+  comision: number; gastos: number; neta: number; comisionesPagadas: number;
 }
+
+export interface GastoTipo { tipo: string; cantidad: number; monto: number; yaDescontado: boolean }
 
 export interface VentaVendedor { vendedor: string; facturas: number; vendido: number; ganancia: number; comision: number; parte: number }
 
@@ -130,7 +153,7 @@ export interface VentaProducto { puesto: number; producto: string; unidades: num
 
 export interface Informe {
   negocio: string; desde: string; hasta: string; por: Agrupar;
-  filas: FilaInforme[]; vendedores: VentaVendedor[]; productos: VentaProducto[];
+  filas: FilaInforme[]; vendedores: VentaVendedor[]; productos: VentaProducto[]; gastos: GastoTipo[];
 }
 
 /** Error con un código del servidor (STOCK_INSUFICIENTE...). La pantalla lo traduce. */

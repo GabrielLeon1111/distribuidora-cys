@@ -25,4 +25,9 @@ Cuentas de prueba (contraseña `prueba`):
 - Ventas y ganancias (`src/informes/`), en el Resumen del administrador: entrar con `admin`. Capturas en `capturas/informe/`.
   Pedido por el cliente, agregado al prototipo: además de Hoy, Ayer, Este mes y Mes pasado, se puede elegir un mes o un rango de fechas, ver por día o por mes, y descargar en Excel o PDF.
   El Excel lo arma `xlsx.ts` sin librerías (tres hojas: ventas y ganancias, por vendedor, productos). El PDF usa jsPDF, que se carga solo al descargar.
-  Con Supabase, `informe()` llama a `informe_ventas` (db/06), `ventas_por_vendedor` y `productos_mas_vendidos` (db/04). Los datos de prueba inventan dos años de ventas.
+  Con Supabase, `informe()` llama a `informe_ventas` e `informe_gastos` (db/06), `ventas_por_vendedor` y `productos_mas_vendidos` (db/04). Los datos de prueba inventan dos años de ventas.
+  Muestra ganancia bruta (vendido − costo) y neta (bruta − IVA − comisión − gastos). Las comisiones pagadas figuran en gastos pero no se restan otra vez.
+- Comisiones y pagos (`src/pagos/`), en Gestión: entrar con `admin`. Capturas en `capturas/comisiones/`.
+  Pedido por el cliente. Pagar comisión (hasta lo que se le debe), Adelantar (puede quedar en contra), sueldo, adelanto de sueldo y otro pago (con detalle).
+  Sale de una caja abierta (baja su efectivo) o por fuera. Antes de pagar pregunta "¿Seguro que le pagás a …?" y se confirma con Sí o Enter. Sin comprobante impreso, a pedido del cliente.
+  Con Supabase: `comisiones_empleados`, `pagos_de_empleado`, `cajas_abiertas` y `pagar_empleado` (db/06). El servidor valida todo otra vez.

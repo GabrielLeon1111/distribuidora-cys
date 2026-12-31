@@ -5,7 +5,7 @@ import { datos, type Agrupar, type Informe as InformeT } from '../datos';
 import { mensaje } from '../errores';
 import { gs } from '../caja/util';
 import { Meses, Vendedores } from './Graficos';
-import { COLS, COLUMNAS, FORMULA, descargarExcel, descargarPdf, nombreMes, periodo, rango, totales } from './exportar';
+import { descargarExcel, descargarPdf, nombreMes, rango, totales } from './exportar';
 
 type Modo = 'hoy' | 'ayer' | 'semana' | 'mes' | 'mesp' | 'anio' | 'unmes' | 'fechas';
 const MODOS: [Modo, string][] = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['semana', 'Esta semana'], ['mes', 'Este mes'], ['mesp', 'Mes pasado'], ['anio', 'Este año'], ['unmes', 'Elegir mes'], ['fechas', 'Elegir fechas']];
@@ -109,25 +109,6 @@ export function Informe() {
           </div>
 
           <Meses />
-
-          <div className="card" style={{ opacity: cargando ? 0.5 : 1 }}>
-            <table className="inv tl">
-              <thead><tr><th>{inf.por === 'mes' ? 'Mes' : 'Día'}</th>{COLUMNAS.map(c => <th key={c} className="n">{c}</th>)}</tr></thead>
-              <tbody>
-                {[...inf.filas.map(f => ({ ...f, total: false })), { ...t, periodo: '', total: true }].map(f => (
-                  <tr key={f.total ? 'total' : f.periodo} className={f.total ? 'inf-t' : ''}>
-                    <td className="nm">{f.total ? <b>Total</b> : periodo(f, inf.por)}</td>
-                    {COLS.map(([k, n]) => {
-                      const v = f[k], dinero = k !== 'facturas', ganancia = k === 'bruta' || k === 'neta';
-                      const txt = !dinero ? String(v) : ganancia ? sg(v) : gs(v);
-                      return <td key={k} data-l={n} className={`n ${ganancia && v < 0 ? 'neg' : k === 'neta' ? 'pos2' : ''}`}>{f.total ? <b>{txt}</b> : txt}</td>;
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="mut" style={{ margin: '10px 0 0', fontSize: 13 }}>{FORMULA}</p>
-          </div>
 
           <div className="g3" style={{ opacity: cargando ? 0.5 : 1 }}>
             <Vendedores lista={inf.vendedores} />

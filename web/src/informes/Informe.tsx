@@ -14,7 +14,6 @@ const hoy = () => iso(new Date());
 const atras = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
 const finDeMes = (m: string) => { const d = new Date(+m.slice(0, 4), +m.slice(5, 7), 0); return iso(d); };
 const otroMes = (m: string, k: number) => iso(new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + k, 1)).slice(0, 7);
-const dias = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
 const sg = (n: number) => (n < 0 ? '−' : '') + gs(Math.abs(n));
 
 function fechas(modo: Modo, mes: string, desde: string, hasta: string): [string, string] {
@@ -100,25 +99,11 @@ export function Informe() {
               <h2 className="ta">Total vendido</h2>
               <b className="rgr">{gs(t.vendido)}</b>
               <p className="mut rsub">{rango(inf)}</p>
-              <dl className="rcu">
-                <dt>Facturas</dt><dd>{gs(t.facturas)}</dd>
-                <dt>Promedio por factura</dt><dd>{gs(t.facturas ? Math.round(t.vendido / t.facturas) : 0)}</dd>
-                <dt>Promedio por día</dt><dd>{gs(Math.round(t.vendido / dias(inf.desde, inf.hasta)))}</dd>
-              </dl>
             </div>
             <div className="card">
               <h2 className="ta">Ganancia real</h2>
               <b className={`rgr ${t.neta < 0 ? 'neg' : 'pos2'}`}>{sg(t.neta)}</b>
-              <p className="mut rsub">Lo que queda de verdad, después de gastos</p>
-              <dl className="rcu">
-                <dt>Se vendió</dt><dd>{gs(t.vendido)}</dd>
-                <dt>− Costo de la mercadería</dt><dd>{gs(t.costo)}</dd>
-                <dt>− IVA a pagar</dt><dd>{gs(t.iva)}</dd>
-                <dt>− Comisión de vendedores</dt><dd>{gs(t.comision)}</dd>
-                <dt>− Gastos</dt><dd>{gs(t.gastos)}</dd>
-                <dt className="rtot">Ganancia real</dt><dd className="rtot">{sg(t.neta)}</dd>
-              </dl>
-              {t.comisionesPagadas > 0 && <p className="mut rsub" style={{ margin: '8px 0 0' }}>Las comisiones pagadas ({gs(t.comisionesPagadas)}) no se restan otra vez: ya salieron de cada venta.</p>}
+              <p className="mut rsub">{t.vendido ? `${String(Math.round(t.neta / t.vendido * 1000) / 10).replace('.', ',')} % de lo vendido, después de gastos` : 'Después de gastos'}</p>
             </div>
           </div>
 

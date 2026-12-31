@@ -65,6 +65,19 @@ Cuentas de prueba (contraseña `prueba`):
 - Clientes (administrador): buscar, filtrar por vendedor, cargar, editar, eliminar (si no debe ni tiene pedidos ni crédito)
   y restaurar. Con Supabase: insert y update en `clientes` (RUC único, db/05).
 
+- Facturar pedidos (cajero): por facturar, facturados por cobrar, cobrados y devueltos hoy. Facturar usa el crédito a favor del
+  cliente y muestra la hoja impresa; también devolver a preparación y anular la factura (el pedido vuelve a la lista).
+  Con Supabase: `facturar_pedido`, `devolver_a_preparacion`, `anular_factura` (db/03 y db/07).
+
+- Recibir cobros (cajero, con la caja abierta): quién entrega, cómo pagó cada cliente (efectivo o transferencia) y deshacer
+  un cobro de la misma caja. Con Supabase: `por_cobrar`, `recibir_cobros` y `deshacer_cobro` (db/03).
+
+- Devoluciones (cajero): buscar la factura, cuánto devuelve de cada producto, el motivo y, si ya pagó, crédito a favor o
+  dinero (sale de la caja). Lo que no pagó se descuenta de la deuda. Con Supabase: `registrar_devolucion` (db/03).
+
+- Cierres de caja (administrador): todos o con diferencia, la caja abierta ahora, el detalle de cada una y "Ya lo revisé".
+  Con Supabase: `cajas`, `caja_resultados` y `revisar_caja` (db/03).
+
 - Historial (administrador y cajero): buscar por cliente, número o RUC, desde y hasta, meses y días; en pantalla grande las
   facturas del día a la derecha. El cajero no ve totales y ve tres meses. Con Supabase: `lista_facturas` y `ver_factura` (db/04).
   Para contar por mes sin traer todas las facturas va a hacer falta una consulta de resumen en el servidor (no está).

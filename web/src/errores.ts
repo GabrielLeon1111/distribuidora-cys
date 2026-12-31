@@ -32,6 +32,16 @@ const TEXTOS: Record<string, string | ((d?: string) => string)> = {
   ELEGI_UN_VENDEDOR: 'Elegí un vendedor activo.',
   CORREO_NO_VALIDO: 'El correo debe ser como nombre@ejemplo.com.',
   CORREO_REPETIDO: 'Ese correo ya es de otra cuenta.',
+  // facturar, cobrar y devolver
+  ESA_FACTURA_YA_NO_SE_COBRA: 'Una de las facturas ya no está por cobrar. Volvé a abrir la lista.',
+  ELEGI_UNA_FACTURA: 'Marcá cómo pagó al menos una factura.',
+  ESE_COBRO_NO_SE_PUEDE_DESHACER: 'Ese cobro no se puede deshacer.',
+  SOLO_SE_DESHACE_CON_LA_MISMA_CAJA_ABIERTA: 'Ese cobro se recibió en otra caja: solo se deshace con esa caja abierta.',
+  PRIMERO_DESHACE_EL_COBRO: 'Ya se cobró. Primero deshacé el cobro.',
+  ESA_FACTURA_NO_TIENE_NADA_PARA_DEVOLVER: 'Esa factura ya no tiene nada para devolver.',
+  ELEGI_CREDITO_O_DINERO: 'Elegí si le queda crédito a favor o si le devolvés el dinero.',
+  SIN_CLIENTE_SOLO_SE_DEVUELVE_DINERO: 'Sin nombre en la factura, solo se le puede devolver el dinero.',
+  CAJA_NO_ENCONTRADA: 'Esa caja no está.',
   // seguridad
   SESION_NO_ENCONTRADA: 'Esa sesión ya está cerrada.',
   REGLA_NO_VALIDA: 'Elegí una de las opciones.',

@@ -7,6 +7,8 @@ import { Ingreso } from './pantallas/Ingreso';
 import { ClaveConEnlace, CrearClave } from './pantallas/CrearClave';
 import { Pendiente, SinAcceso } from './pantallas/Pendiente';
 import { Caja } from './caja/Caja';
+import { Cobros, Devoluciones, Facturar } from './caja/Cobrar';
+import { Cajas } from './caja/Cajas';
 import { Informe } from './informes/Informe';
 import { Comisiones } from './pagos/Comisiones';
 import { Preparar } from './preparar/Preparar';
@@ -52,6 +54,7 @@ export function App() {
   if (cuenta.debeCambiarClave) return <CrearClave cuenta={cuenta} provisoria={provisoria} salir={() => void salir()}
     listo={() => { setProvisoria(''); datos.sesion().then(setCuenta); }} />;
 
+  const recontar = () => { void datos.contadores(cuenta.rol).then(setContadores); };
   const inicio = INICIO[cuenta.rol];
   const vista = pedida && PUEDE_VER(cuenta.rol, pedida) ? pedida : inicio;
 
@@ -63,6 +66,10 @@ export function App() {
   return (
     <Marco cuenta={cuenta} vista={vista} irA={irA} titulo={titulo} chip={chip} contadores={contadores} alSalir={salir}>
       {vista === 'caja' ? <Caja cuenta={cuenta} alCambiar={c => setCaja(x => ({ abierta: c?.numero ?? null, proxima: x?.proxima ?? 0 }))} />
+        : vista === 'fact' ? <Facturar alCambiar={recontar} />
+        : vista === 'cob' ? <Cobros irA={irA} alCambiar={recontar} />
+        : vista === 'dev' ? <Devoluciones />
+        : vista === 'cajas' ? <Cajas />
         : vista === 'prep' ? <Preparar cuenta={cuenta} alCambiar={() => datos.contadores(cuenta.rol).then(setContadores)} />
         : vista === 'resu' ? <Informe />
         : vista === 'comi' ? <Comisiones />

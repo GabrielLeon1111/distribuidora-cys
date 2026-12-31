@@ -120,7 +120,7 @@ export function Historial({ cuenta }: { cuenta: Cuenta }) {
 }
 
 /** La factura: hojaV (venta en la caja) u hoja (pedido de un vendedor), como en el prototipo. */
-function Hoja({ f, neg, cerrar }: { f: FacturaVer; neg: Negocio | null; cerrar: () => void }) {
+export function Hoja({ f, neg, cerrar, ok }: { f: FacturaVer; neg: Negocio | null; cerrar: () => void; ok?: boolean }) {
   const suma = f.items.reduce((t, i) => t + i.total, 0);
   const filas = f.items.map((i, k) => <tr key={k}><td>{i.nombre}</td><td className="n">{i.cantidad}</td><td className="n">{gs(i.total)}</td></tr>);
   const pie = <div className="pie"><button className="b p" onClick={cerrar} data-af>Listo</button></div>;
@@ -136,7 +136,7 @@ function Hoja({ f, neg, cerrar }: { f: FacturaVer; neg: Negocio | null; cerrar: 
   </>;
   const cobrado = f.estado === 'pagada', debe = suma - f.devuelto - f.credito;
   return <>
-    <h2>Hoja impresa</h2>
+    <h2>{ok ? 'Pedido facturado' : 'Hoja impresa'}</h2>
     <p className="mut">{cobrado ? 'Ya se cobró.' : 'Así sale impresa. Se cobra al entregar.'}</p>
     <div className="hoja">
       <b>{neg?.nombre}</b>{neg?.ruc ? <><br /><small>RUC {neg.ruc}</small></> : null}

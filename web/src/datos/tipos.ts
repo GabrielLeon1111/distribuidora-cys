@@ -165,6 +165,33 @@ export interface Datos {
   /** Cierre ciego: no devuelve lo esperado ni la diferencia. */
   cerrarCaja(contado: number): Promise<void>;
 
+  // ---- Facturar pedidos y recibir cobros (módulo 4, cajero) ----
+  /** Por facturar (preparados), facturados por cobrar, cobrados hoy y devueltos hoy (lista_pedidos, ver_pedido, ver_factura). */
+  pedidosParaFacturar(): Promise<PedidoFact[]>;
+  /** facturar_pedido (db/03): usa el crédito a favor del cliente. */
+  facturarPedido(id: string): Promise<{ facturaId: string; numero: string; total: number; creditoUsado: number; pendiente: number }>;
+  /** por_cobrar (db/03): facturas entregadas que falta cobrar. */
+  porCobrar(): Promise<FacturaCobro[]>;
+  /** Cobros recibidos en la caja abierta (se pueden deshacer). */
+  cobrosDeMiCaja(): Promise<CobroHecho[]>;
+  /** recibir_cobros (db/03): se cobra todo lo pendiente de cada una. */
+  recibirCobros(c: { facturaId: string; metodo: 'efectivo' | 'transferencia' }[]): Promise<{ facturas: number; total: number; efectivo: number }>;
+  deshacerCobro(facturaId: string): Promise<void>;
+
+  // ---- Devoluciones (módulo 5, cajero) ----
+  /** Facturas que se pueden devolver: las pagadas de los últimos 3 meses y todas las por cobrar. */
+  facturasParaDevolver(texto: string): Promise<DocDevolucion[]>;
+  verParaDevolver(id: string): Promise<DocDevolucionVer>;
+  /** registrar_devolucion (db/03). destino null: la factura no está pagada (se descuenta de la deuda). */
+  registrarDevolucion(facturaId: string, items: { itemId: string; cantidad: number }[], motivo: string, destino: 'credito_a_favor' | 'efectivo' | null): Promise<{ monto: number }>;
+  ultimasDevoluciones(): Promise<DevolucionHecha[]>;
+
+  // ---- Cierres de caja (administrador) ----
+  /** La abierta primero (contado null) y después las cerradas, de la más nueva a la más vieja. */
+  cierresDeCaja(): Promise<CierreCaja[]>;
+  /** revisar_caja (db/03): "Ya lo revisé" una caja con diferencia. */
+  revisarCaja(numero: number): Promise<void>;
+
   // ---- Preparar pedidos (módulo 3, preparador) ----
   /** Por preparar (enviado y preparando) y confirmados sin facturar. lista_pedidos + ver_pedido (db/04). */
   pedidosParaPreparar(): Promise<PedidoPrep[]>;
@@ -313,6 +340,31 @@ export interface ClienteAdm {
   vendedorId: number | null; vendedor: string | null; activo: boolean; credito: number; debe: number; pedidosSinFacturar: number;
 }
 export interface DatosCliente { id: string | null; nombre: string; razonSocial: string; ruc: string; direccion: string; telefono: string; vendedorId: number | null }
+
+// ---- Facturar y cobrar ----
+export interface LineaFactura { id: string; productoId: number; codigo: string; producto: string; foto: string | null; forma: string | null; unidades: number; cantidad: number; precio: number; devuelto: number }
+/** Pedido preparado (factura null) o ya facturado. creditoCliente: el crédito a favor que tiene el cliente ahora. */
+export interface PedidoFact {
+  id: string; numero: number; cliente: string; vendedor: string; hora: string; nota: string | null; creditoCliente: number;
+  items: LineaFactura[];
+  factura: null | {
+    id: string; numero: string; dia: string; estado: EstadoFactura; total: number; usado: number; devuelto: number; pendiente: number;
+    cobro: { metodo: string; monto: number; dia: string } | null; conDevolucion: boolean;
+  };
+}
+export interface FacturaCobro { id: string; numero: string; pedido: number; cliente: string; vendedor: string; dia: string; pendiente: number }
+export interface CobroHecho { id: string; cliente: string; vendedor: string; metodo: string; monto: number }
+// ---- Devoluciones ----
+export interface DocDevolucion { id: string; numero: string; cliente: string; conCliente: boolean; detalle: string; pagada: boolean }
+export interface DocDevolucionVer extends DocDevolucion { items: LineaFactura[] }
+export interface DevolucionHecha { cliente: string; hora: string; destino: string; monto: number }
+// ---- Cierres de caja ----
+/** porMetodo: lo que entró por transferencia, débito y crédito. contado null: sigue abierta. */
+export interface CierreCaja {
+  numero: number; dia: string; cajero: string; desde: string; hasta: string | null; inicial: number; ventas: number; cobros: number;
+  retiros: { motivo: string; monto: number }[]; esperado: number; contado: number | null;
+  porMetodo: { transferencia: number; debito: number; credito: number }; anuladas: { numero: string; motivo: string; monto: number }[]; revisada: boolean;
+}
 
 // ---- Historial de facturas ----
 export type EstadoFactura = 'pagada' | 'por_cobrar' | 'devuelta' | 'anulada';

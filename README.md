@@ -213,9 +213,9 @@ La web usa solo la clave pública (anon). La clave `service_role` nunca va en `w
 | 1 | Tema, menú e ingreso | Hecho |
 | 2 | Caja | Hecho, esperando visto bueno |
 | 3 | Preparar pedidos | Hecho, esperando visto bueno |
-| 4 | Facturar pedidos y recibir cobros | Falta |
-| 5 | Devoluciones e historial del cajero | Hecho: historial (administrador y cajero). Falta: devoluciones |
-| 6 | Administrador: resumen, cajas, inventario, gastos | Hechos: resumen con gráficos, ventas y ganancias (Excel y PDF), comisiones y pagos, inventario y gastos. Falta: cajas |
+| 4 | Facturar pedidos y recibir cobros | Hecho |
+| 5 | Devoluciones e historial del cajero | Hecho |
+| 6 | Administrador: resumen, cajas, inventario, gastos | Hechos: resumen con gráficos, ventas y ganancias (Excel y PDF), comisiones y pagos, inventario, gastos y cierres de caja |
 | 7 | Administrador: empleados, clientes, datos y seguridad | Hecho: empleados, clientes, datos del negocio y seguridad (permisos, equipos, reglas y actividad) |
 | 8 | App del vendedor (Flutter) | Falta |
 

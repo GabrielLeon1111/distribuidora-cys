@@ -7,7 +7,7 @@ import {
   type ComisionEmpleado, type PagoEmpleado, type TipoPago, type CajaParaPagar,
   type PedidoPrep, type LineaPedido, type MotivoFalta,
   type ProductoInv, type Movimiento, type Proveedor, type TipoMovimiento,
-  type Gasto, type RetiroARevisar, type Empleado, type FacturaHis, type Actividad, type GrupoActividad, type Sesion, type EstadoEmpleado, type Permiso, type DatosEmpleado, type ClienteAdm,
+  type Gasto, type RetiroARevisar, type Empleado, type FacturaHis, type Actividad, type CierreCaja, type PedidoFact, type FacturaCobro, type DocDevolucion, type GrupoActividad, type Sesion, type EstadoEmpleado, type Permiso, type DatosEmpleado, type ClienteAdm,
 } from './tipos';
 
 type CuentaP = Cuenta & { clave: string; estado: EstadoEmpleado; telefono: string | null; correo: string | null; quitados: Permiso[]; ultimaVez: string | null };
@@ -43,7 +43,7 @@ const PRODUCTOS: Producto[] = ([
   formas: (FORMAS[codigo] ?? []).map(([n, u, p]) => ({ id: idForma++, nombre: n, unidades: u, precio: p })),
 }));
 
-type ClienteP = Cliente & { telefono: string | null; vendedorId: number | null; activo: boolean; debe: number };
+type ClienteP = Cliente & { telefono: string | null; vendedorId: number | null; activo: boolean };
 const CLIENTES: ClienteP[] = ([
   ['Despensa San Juan', '4521367-0', 'Juan Ramírez', 'Ruta 1 km 82, Carapeguá', '0981 552 310', 4, 0, 381000],
   ['Autoservicio Ramos', '80067452-3', 'Autoservicio Ramos S.R.L.', 'Av. San Roque 540, Carapeguá', '0521 432 100', 5, 15000, 0],
@@ -51,13 +51,13 @@ const CLIENTES: ClienteP[] = ([
   ['Despensa Ña Elsa', '2765190-4', 'Elsa Benítez', 'Barrio Santa Rosa, Quiindy', '0975 118 204', null, 0, 0],
   ['Copetín El Paso', '3897452-6', 'María Giménez', 'Terminal de ómnibus, local 4, Carapeguá', null, 5, 0, 0],
   ['Almacén Don Toto', '1984532-7', 'Antonio Ayala', 'Compañía Laurelty, Carapeguá', null, null, 0, 0, false],
-] as [string, string, string, string, string | null, number | null, number, number, boolean?][]).map(([nombre, ruc, razonSocial, direccion, telefono, vendedorId, credito, debe, activo], i) => ({
-  id: 'c' + (i + 1), nombre, ruc, razonSocial, direccion, telefono, vendedorId, credito, debe, activo: activo ?? true,
+] as [string, string, string, string, string | null, number | null, number, number, boolean?][]).map(([nombre, ruc, razonSocial, direccion, telefono, vendedorId, credito, , activo], i) => ({
+  id: 'c' + (i + 1), nombre, ruc, razonSocial, direccion, telefono, vendedorId, credito, activo: activo ?? true,
 }));
-const deCaja = ({ telefono: _t, vendedorId: _v, activo: _a, debe: _d, ...c }: ClienteP): Cliente => c;
+const deCaja = ({ telefono: _t, vendedorId: _v, activo: _a, ...c }: ClienteP): Cliente => c;
 
-interface Venta { id: string; numero: string; total: number; efectivo: number; usado: number; clienteId: string | null; items: { p: Producto; u: number }[]; anulada?: boolean; metodo?: string; dia?: string; motivo?: string }
-interface Caja { numero: number; desde: string; inicial: number; ventas: Venta[]; retiros: Retiro[] }
+interface Venta { id: string; numero: string; total: number; efectivo: number; usado: number; clienteId: string | null; items: { p: Producto; u: number }[]; anulada?: boolean; metodo?: string; dia?: string; motivo?: string; pagos?: { metodo: string; monto: number }[] }
+interface Caja { numero: number; cajero: string; desde: string; inicial: number; ventas: Venta[]; retiros: Retiro[]; cobros: { facturaId: string; metodo: string; monto: number }[]; devs: { numero: string; monto: number }[] }
 
 const SESION = 'cys-prueba-sesion';
 const espera = () => new Promise(r => setTimeout(r, 120));
@@ -67,7 +67,8 @@ const hora = () => new Date().toLocaleString('es-PY', { day: '2-digit', month: '
 
 let caja: Caja | null = null;
 let proxima = 77, correlativo = 10235, idRetiro = 1;
-const efectivo = (c: Caja) => c.inicial + c.ventas.filter(v => !v.anulada).reduce((t, v) => t + v.efectivo, 0) - c.retiros.reduce((t, r) => t + r.monto, 0);
+const efectivo = (c: Caja) => c.inicial + c.ventas.filter(v => !v.anulada).reduce((t, v) => t + v.efectivo, 0) - c.retiros.reduce((t, r) => t + r.monto, 0)
+  + c.cobros.filter(x => x.metodo === 'efectivo').reduce((t, x) => t + x.monto, 0) - c.devs.reduce((t, d) => t + d.monto, 0);
 const laCaja = () => { if (!caja) throw new ErrorCys('PRIMERO_ABRI_LA_CAJA'); return caja; };
 
 // ---- Historial inventado para el informe: ventas de los últimos dos años, iguales en cada carga ----
@@ -152,6 +153,7 @@ const PEDIDOS: Ped[] = ([
   [1042, 1, 'Marcos', '08:55', 'preparando', 3, [['A003', 24, null], ['A004', 10, 10], ['A005', 24, null], ['L001', 6, null],
     ['Z001', 2, null, 'docena', '6 del 35, 6 del 36, 12 del 38']]],
   [1043, 2, 'Sofía', '09:10', 'enviado', null, [['B001', 24, null], ['B002', 24, null]]],
+  [1044, 1, 'Sofía', '09:40', 'preparado', 3, [['B001', 12, 12], ['A002', 10, 10], ['L001', 4, 4]]],
   [1045, 4, 'Marcos', '10:05', 'preparado', 3, [['A003', 12, 8], ['A001', 3, 3]]],
   [1046, 0, 'Sofía', '10:30', 'no_cumplido', 3, [['L002', 6, 0]]],
 ] as [number, number, string, string, PedidoPrep['estado'], number | null, [string, number, number | null, string?, string?][]][])
@@ -254,9 +256,9 @@ function retiros(): RetiroARevisar[] {
 }
 /** Lo que tiene pendiente un empleado: lo mismo que revisa app.cuidar_empleado. */
 function pendiente(c: CuentaP) {
-  const fac = c.rol === 'vendedor' ? CLIENTES.filter(x => x.vendedorId === c.id && x.debe > 0) : [];
+  const fac = c.rol === 'vendedor' ? facturas().filter(f => f.vendedor === c.nombre && f.estado === 'por_cobrar') : [];
   return {
-    facturas: fac.length, deuda: fac.reduce((t, x) => t + x.debe, 0),
+    facturas: fac.length, deuda: fac.reduce((t, f) => t + pendienteF(f), 0),
     pedidos: c.rol === 'vendedor' ? PEDIDOS.filter(p => p.vendedor === c.nombre && ['enviado', 'preparando', 'preparado'].includes(p.estado)).length : 0,
     caja: c.rol === 'cajero' && c.id === 2 && caja !== null,
   };
@@ -292,69 +294,148 @@ function datosEmpleado(d: DatosEmpleado, id: number | null) {
   return { nombre, usuario, telefono, correo, rol: d.rol };
 }
 
-// ---- Historial de facturas: las ventas inventadas, una factura por cada venta del día ----
+// ---- Facturas: las inventadas de los dos últimos años (una por cada venta del día) y las que se hacen ahora ----
 const NOMBRE_METODO: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta_debito: 'Tarjeta de débito', tarjeta_credito: 'Tarjeta de crédito' };
-type FacP = FacturaHis & { lineas: Linea[]; clienteId: string | null; pedido: number | null; motivo: string | null };
+interface ItemF { id: string; p: Producto; forma: string | null; unidades: number; cantidad: number; precio: number; devuelto: number }
+interface FacP {
+  id: string; dia: string; hora: string; numero: string; clienteId: string | null; cliente: string; vendedor: string;   // vendedor 'Caja': venta en la caja
+  pedido: number | null; pedidoId: string | null; caja: number | null; estado: FacturaHis['estado']; items: ItemF[];
+  usado: number;                     // crédito a favor usado
+  pago: string | null;               // cómo se pagó
+  cobro: { caja: number | null; metodo: string; monto: number; dia: string } | null;   // cobro de lo entregado
+  motivo: string | null; devs: number; devPaga: boolean;   // devoluciones; devPaga: alguna con crédito o dinero
+}
 let FACTURAS: FacP[] | null = null;
+let idItem = 1;
 const SIN_NOMBRE = 'Consumidor final (sin nombre)';
+const totalF = (f: FacP) => f.items.reduce((t, i) => t + i.cantidad * i.precio, 0);
+const netoF = (f: FacP) => f.items.reduce((t, i) => t + (i.cantidad - i.devuelto) * i.precio, 0);
+const pendienteF = (f: FacP) => (f.estado === 'por_cobrar' ? Math.max(0, netoF(f) - f.usado) : 0);
+const deudaDe = (clienteId: string) => facturas().reduce((t, f) => t + (f.clienteId === clienteId ? pendienteF(f) : 0), 0);
+const hoyIso = () => isoDe(new Date());
+const tresMeses = () => { const d = new Date(); d.setMonth(d.getMonth() - 3); return isoDe(d); };
 function facturas(): FacP[] {
   if (FACTURAS) return FACTURAS;
-  const L: Omit<FacP, 'numero'>[] = [], hoy = new Date(), a = azar(7);
-  let pedido = 1040;
+  const L: FacP[] = [], hoy = new Date(), a = azar(7);
   for (const d = new Date(hoy.getFullYear() - 2, hoy.getMonth(), hoy.getDate()); d <= hoy; d.setDate(d.getDate() + 1)) {
     const dia = isoDe(d), r = ventasDel(dia), atras = Math.round((hoy.getTime() - d.getTime()) / 864e5);
     for (let n = 0; n < r.facturas; n++) {
       const lineas = r.lineas.filter(l => l.f === n);
       if (!lineas.length) continue;
-      const v = lineas[0].v, total = lineas.reduce((t, l) => t + l.vendido, 0), x = a();
+      const v = lineas[0].v, x = a();
       const propios = CLIENTES.filter(c => c.vendedorId === (v === 0 ? 4 : 5));
       const cl = v === 2 ? (a() < 0.4 ? null : CLIENTES[Math.floor(a() * CLIENTES.length)]) : (propios.length && a() < 0.7 ? propios[Math.floor(a() * propios.length)] : CLIENTES[Math.floor(a() * CLIENTES.length)]);
-      const estado: FacturaHis['estado'] = v === 2 && x < 0.008 ? 'anulada' : v !== 2 && x < 0.02 ? 'devuelta' : v !== 2 && atras < 12 && x < 0.3 ? 'por_cobrar' : 'pagada';
-      const metodo = ['Efectivo', 'Efectivo', 'Efectivo', 'Transferencia', 'Tarjeta de débito', 'Tarjeta de crédito'][Math.floor(a() * 6)];
-      L.push({
-        id: '', dia, cliente: cl?.nombre ?? SIN_NOMBRE, clienteId: cl?.id ?? null, vendedor: VENDEDORES[v] === 'Venta en caja' ? 'Caja' : VENDEDORES[v],
-        pago: estado === 'pagada' || v === 2 ? metodo : null, estado, total: estado === 'anulada' ? 0 : total, lineas,
-        pedido: v === 2 ? null : pedido++, motivo: estado === 'anulada' ? 'Cobro repetido' : null,
-      });
+      const estado: FacturaHis['estado'] = v === 2 && x < 0.008 ? 'anulada' : v !== 2 && x < 0.02 ? 'devuelta' : v !== 2 && atras <= 3 && x < 0.25 ? 'por_cobrar' : 'pagada';
+      const metodo = v === 2 ? ['Efectivo', 'Efectivo', 'Efectivo', 'Transferencia', 'Tarjeta de débito', 'Tarjeta de crédito'][Math.floor(a() * 6)] : a() < 0.7 ? 'Efectivo' : 'Transferencia';
+      const items = lineas.map(l => ({ id: 'f' + idItem++, p: PRODUCTOS[l.p], forma: null, unidades: 1, cantidad: l.q, precio: PRODUCTOS[l.p].precio, devuelto: estado === 'devuelta' ? l.q : 0 }));
+      const f: FacP = {
+        id: '', dia, hora: `${String(8 + Math.floor(n * 9 / r.facturas)).padStart(2, '0')}:${String(Math.floor(a() * 60)).padStart(2, '0')}`, numero: '',
+        clienteId: cl?.id ?? null, cliente: cl?.nombre ?? SIN_NOMBRE, vendedor: v === 2 ? 'Caja' : VENDEDORES[v], pedido: null, pedidoId: null, caja: null,
+        estado, items, usado: 0, pago: estado === 'pagada' || v === 2 ? metodo : null, cobro: null,
+        motivo: estado === 'anulada' ? 'Cobro repetido' : null, devs: estado === 'devuelta' ? 1 : 0, devPaga: false,
+      };
+      if (v !== 2 && estado === 'pagada') f.cobro = { caja: null, metodo, monto: netoF(f), dia };
+      L.push(f);
     }
   }
   const primero = 10234 - L.length + 1;
-  FACTURAS = L.map((f, i) => ({ ...f, id: 'h' + i, numero: '001-001-' + String(primero + i).padStart(7, '0') }));
-  return FACTURAS;
+  let pedido = 1040 - L.filter(f => f.vendedor !== 'Caja').length + 1;
+  L.forEach((f, i) => { f.id = 'h' + i; f.numero = '001-001-' + String(primero + i).padStart(7, '0'); if (f.vendedor !== 'Caja') f.pedido = pedido++; });
+  FACTURAS = L;
+  return L;
 }
+const laFactura = (id: string) => { const f = facturas().find(x => x.id === id); if (!f) throw new ErrorCys('FACTURA_NO_ENCONTRADA'); return f; };
+const nomItem = (i: ItemF) => i.p.nombre + (i.forma ? ` (${i.forma} de ${i.unidades})` : '');
+const lineaF = (i: ItemF) => ({ id: i.id, productoId: i.p.id, codigo: i.p.codigo, producto: i.p.nombre, foto: i.p.foto, forma: i.forma, unidades: i.unidades, cantidad: i.cantidad, precio: i.precio, devuelto: i.devuelto });
 const sinTilde = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-/** Las ventas de la caja abierta en esta sesión, como facturas del historial. */
-const facturasDeCaja = (): (FacturaHis & { v: Venta })[] => (caja?.ventas ?? []).map(v => ({
-  id: v.id, dia: v.dia ?? isoDe(new Date()), numero: v.numero, cliente: CLIENTES.find(c => c.id === v.clienteId)?.nombre ?? SIN_NOMBRE,
-  vendedor: 'Caja', pago: v.metodo ?? 'Efectivo', estado: v.anulada ? 'anulada' : 'pagada', total: v.anulada ? 0 : v.total, v,
-}));
+/** El cajero puede, salvo que el administrador le haya quitado el permiso (app.puede). */
+function puede(k: Permiso) { const c = yo(); if (!c || (c.rol !== 'administrador' && c.rol !== 'cajero') || c.quitados.includes(k)) throw new ErrorCys('NO_AUTORIZADO'); return c; }
+const cajero = () => { const c = yo(); if (!c || (c.rol !== 'administrador' && c.rol !== 'cajero')) throw new ErrorCys('NO_AUTORIZADO'); return c; };
+interface DevP { cliente: string; hora: string; destino: string; monto: number }
+const DEVS: DevP[] = [];
+
+// ---- Cierres de caja: los de antes (Ana, una por día) y la que está abierta hoy ----
+type CierreP = CierreCaja;
+let CIERRES: CierreP[] | null = null;
+let ABIERTA: CierreP | null = null;
+const ddmm = (dia: string, h: string) => `${dia.slice(8)}/${dia.slice(5, 7)}, ${h}`;
+function deLaCaja(del: FacP[], n: number) {
+  const ventas = del.filter(f => f.vendedor === 'Caja'), cobros = del.filter(f => f.cobro);
+  ventas.forEach(f => { f.caja = n; }); cobros.forEach(f => { f.cobro!.caja = n; });
+  const vivas = ventas.filter(f => f.estado !== 'anulada'), por = (m: string) => vivas.filter(f => f.pago === m).reduce((t, f) => t + netoF(f), 0);
+  return {
+    ventas: por('Efectivo'), cobros: cobros.filter(f => f.cobro!.metodo === 'Efectivo').reduce((t, f) => t + f.cobro!.monto, 0),
+    porMetodo: { transferencia: por('Transferencia') + cobros.filter(f => f.cobro!.metodo === 'Transferencia').reduce((t, f) => t + f.cobro!.monto, 0), debito: por('Tarjeta de débito'), credito: por('Tarjeta de crédito') },
+    anuladas: ventas.filter(f => f.estado === 'anulada').map(f => ({ numero: f.numero, motivo: f.motivo ?? '', monto: totalF(f) })),
+  };
+}
+function cierres(): CierreP[] {
+  if (CIERRES) return CIERRES;
+  const F = facturas(), hoy = new Date(), a = azar(11), L: CierreP[] = [];
+  let n = 75;
+  for (let k = 1; k <= 60; k++) {
+    const d = new Date(hoy); d.setDate(d.getDate() - k);
+    if (d.getDay() === 0) continue;
+    const dia = isoDe(d), x = deLaCaja(F.filter(f => f.dia === dia), n);
+    const retiros = a() < 0.3 ? [{ motivo: 'Pago a proveedor', monto: 200000 }] : [];
+    const esperado = 100000 + x.ventas + x.cobros - retiros.reduce((t, r) => t + r.monto, 0), r = a();
+    const contado = r < 0.85 ? esperado : r < 0.95 ? esperado - 5000 : esperado + 2000;
+    L.push({ numero: n--, dia, cajero: 'Ana', desde: ddmm(dia, '07:30'), hasta: ddmm(dia, '17:40'), inicial: 100000, ...x, retiros, esperado, contado, revisada: k > 14 });
+  }
+  const x = deLaCaja(F.filter(f => f.dia === isoDe(hoy)), CAJA_DEMO.id);
+  ABIERTA = { numero: CAJA_DEMO.id, dia: isoDe(hoy), cajero: CAJA_DEMO.cajero, desde: ddmm(isoDe(hoy), '07:30'), hasta: null, inicial: 100000, ...x,
+    retiros: [], esperado: 100000 + x.ventas + x.cobros, contado: null, revisada: false };
+  CIERRES = L;
+  return L;
+}
+/** La caja de esta sesión, como cierre (contado null: sigue abierta). */
+function cierreDe(c: Caja, contado: number | null): CierreP {
+  const v = c.ventas.filter(x => !x.anulada), pm = (m: string) => v.reduce((t, x) => t + (x.pagos ?? []).filter(p => p.metodo === m).reduce((s, p) => s + p.monto, 0), 0);
+  return {
+    numero: c.numero, dia: hoyIso(), cajero: c.cajero, desde: c.desde, hasta: contado === null ? null : hora(), inicial: c.inicial,
+    ventas: v.reduce((t, x) => t + x.efectivo, 0), cobros: c.cobros.filter(x => x.metodo === 'efectivo').reduce((t, x) => t + x.monto, 0),
+    retiros: [...c.retiros.map(r => ({ motivo: r.motivo, monto: r.monto })), ...c.devs.map(d => ({ motivo: 'Devolución ' + d.numero, monto: d.monto }))],
+    esperado: efectivo(c), contado,
+    porMetodo: { transferencia: pm('transferencia') + c.cobros.filter(x => x.metodo === 'transferencia').reduce((t, x) => t + x.monto, 0), debito: pm('tarjeta_debito'), credito: pm('tarjeta_credito') },
+    anuladas: c.ventas.filter(x => x.anulada).map(x => ({ numero: x.numero, motivo: x.motivo ?? '', monto: x.total })), revisada: false,
+  };
+}
 
 // ---- Actividad (app.actividad): lo que hizo cada uno ----
 let idLog = 1;
 const LOG: Actividad[] = [];
+let conSemilla = false;
 function anota(grupo: GrupoActividad, que: string, detalle: string, monto = 0) {
+  semillaLog();
   const d = new Date();
   LOG.unshift({ id: idLog++, dia: isoDe(d), hora: d.toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }), quien: yo()?.nombre ?? '', grupo, que, detalle, monto });
 }
-(function ejemploActividad() {
-  const hoy = new Date(), L: Omit<Actividad, 'id'>[] = [], a = azar(11);
+const difT = (d: number) => (d ? `${d < 0 ? 'Falta' : 'Sobra'} ${(Math.abs(d)).toLocaleString('es-PY')}` : 'Justo');
+function semillaLog() {
+  if (conSemilla) return;
+  conSemilla = true;
+  const hoy = new Date(), L: Omit<Actividad, 'id'>[] = [];
+  const C = cierres();
+  for (const c of [...C].reverse().filter(c => c.dia >= isoDe(new Date(hoy.getTime() - 45 * 864e5)))) {
+    L.push({ dia: c.dia, hora: '07:30', quien: c.cajero, grupo: 'din', que: 'Apertura de caja', detalle: `Caja N° ${c.numero}`, monto: c.inicial });
+    c.retiros.forEach(r => L.push({ dia: c.dia, hora: '11:20', quien: c.cajero, grupo: 'din', que: 'Retiro de dinero', detalle: r.motivo, monto: r.monto }));
+    c.anuladas.forEach(v => L.push({ dia: c.dia, hora: '10:05', quien: c.cajero, grupo: 'fac', que: 'Factura anulada', detalle: `${v.numero} · ${v.motivo}`, monto: v.monto }));
+    L.push({ dia: c.dia, hora: '17:40', quien: c.cajero, grupo: 'din', que: 'Cierre de caja', detalle: `Caja N° ${c.numero} · ${difT(c.contado! - c.esperado)}`, monto: c.contado! });
+  }
+  if (ABIERTA) L.push({ dia: ABIERTA.dia, hora: '07:30', quien: ABIERTA.cajero, grupo: 'din', que: 'Apertura de caja', detalle: `Caja N° ${ABIERTA.numero}`, monto: ABIERTA.inicial });
   for (let k = 45; k >= 0; k--) {
     const d = new Date(hoy); d.setDate(d.getDate() - k);
     if (d.getDay() === 0) continue;
-    const dia = isoDe(d), n = 30 + 45 - k, ef = 1800000 + Math.round(a() * 1200) * 1000;
-    L.push({ dia, hora: '07:30', quien: 'Ana', grupo: 'din', que: 'Apertura de caja', detalle: `Caja N° ${n}`, monto: 100000 });
-    if (a() < 0.3) L.push({ dia, hora: '11:20', quien: 'Ana', grupo: 'din', que: 'Retiro de dinero', detalle: 'Pago a proveedor', monto: 200000 });
-    if (a() < 0.12) L.push({ dia, hora: '10:05', quien: 'Ana', grupo: 'fac', que: 'Factura anulada', detalle: 'Cobro repetido', monto: 85000 });
+    const dia = isoDe(d);
     if (k % 6 === 2) L.push({ dia, hora: '09:15', quien: 'Administrador', grupo: 'sto', que: 'Compra', detalle: 'Mayorista Central · 12 productos', monto: 2450000 });
     if (k % 9 === 4) L.push({ dia, hora: '08:40', quien: 'Administrador', grupo: 'pre', que: 'Cambio de precio', detalle: 'Aceite Girasol 900 ml: de 16.500 a 17.000', monto: 0 });
     if (k % 11 === 3) L.push({ dia, hora: '16:10', quien: 'Administrador', grupo: 'sto', que: 'Ajuste', detalle: 'Detergente 500 ml: −2 · Roto', monto: 0 });
     if (k === 12) L.push({ dia, hora: '08:05', quien: 'Administrador', grupo: 'seg', que: 'Cuenta bloqueada', detalle: 'Pedro', monto: 0 });
     if (k === 20) L.push({ dia, hora: '08:10', quien: 'Administrador', grupo: 'seg', que: 'Permiso quitado', detalle: 'Sofía: ver su comisión', monto: 0 });
     if (k % 15 === 1) L.push({ dia, hora: '09:00', quien: 'Administrador', grupo: 'din', que: 'Gasto cargado', detalle: 'Combustible', monto: 850000 });
-    if (k > 0) L.push({ dia, hora: '17:40', quien: 'Ana', grupo: 'din', que: 'Cierre de caja', detalle: `Caja N° ${n} · ${a() < 0.85 ? 'Cuadró' : 'Faltaron 5.000'}`, monto: ef });
   }
   L.sort((x, y) => (y.dia + y.hora).localeCompare(x.dia + x.hora)).forEach(x => LOG.push({ id: idLog++, ...x }));
-})();
+}
 
 // ---- Sesiones abiertas (auth.sessions) ----
 interface SesionP { id: string; empleadoId: number; equipo: string; ultima: string }
@@ -434,7 +515,7 @@ export const datosPrueba: Datos = {
     Object.assign(NEGOCIO, { nombre, ruc: t(d.ruc), direccion: t(d.direccion), telefono: t(d.telefono) });
     anota('seg', 'Datos del negocio cambiados', nombre);
   },
-  async contadores(_rol: Rol): Promise<Contadores> { return { facturar: 2, cobrar: 4, preparar: PEDIDOS.filter(p => p.estado === 'enviado' || p.estado === 'preparando').length, avisos: 7 }; },
+  async contadores(_rol: Rol): Promise<Contadores> { return { facturar: PEDIDOS.filter(p => p.estado === 'preparado').length, cobrar: facturas().filter(f => f.pedido !== null && f.estado === 'por_cobrar').length, preparar: PEDIDOS.filter(p => p.estado === 'enviado' || p.estado === 'preparando').length, avisos: 7 }; },
 
   async miCaja(): Promise<CajaAbierta | null> { return caja && { numero: caja.numero, desde: caja.desde }; },
   async proximaCaja() { return proxima; },
@@ -442,7 +523,7 @@ export const datosPrueba: Datos = {
     await espera();
     if (!(monto > 0)) throw new ErrorCys('ESCRIBI_EL_MONTO_INICIAL');
     if (caja) throw new ErrorCys('YA_TENES_UNA_CAJA_ABIERTA');
-    caja = { numero: proxima++, desde: hora(), inicial: monto, ventas: [], retiros: [] };
+    caja = { numero: proxima++, cajero: yo()?.nombre ?? '', desde: hora(), inicial: monto, ventas: [], retiros: [], cobros: [], devs: [] };
     anota('din', 'Apertura de caja', `Caja N° ${caja.numero}`, monto);
     return { numero: caja.numero, desde: caja.desde };
   },
@@ -451,7 +532,7 @@ export const datosPrueba: Datos = {
   async crearCliente(nombre, ruc) {
     await espera();
     if (CLIENTES.some(c => c.ruc && c.ruc.split('-')[0] === ruc.split('-')[0])) throw new ErrorCys('RUC_REPETIDO');
-    const c: ClienteP = { id: 'c' + (CLIENTES.length + 1), nombre, ruc, razonSocial: null, direccion: null, credito: 0, telefono: null, vendedorId: null, activo: true, debe: 0 };
+    const c: ClienteP = { id: 'c' + (CLIENTES.length + 1), nombre, ruc, razonSocial: null, direccion: null, credito: 0, telefono: null, vendedorId: null, activo: true };
     CLIENTES.push(c);
     return deCaja(c);
   },
@@ -464,7 +545,7 @@ export const datosPrueba: Datos = {
       const p = PRODUCTOS.find(x => x.id === i.productoId);
       const f = p?.formas.find(x => x.id === i.formaId);
       if (!p || (i.formaId && !f) || !(i.cantidad >= 1)) throw new ErrorCys('PRODUCTO_NO_DISPONIBLE');
-      return { p, u: i.cantidad * (f?.unidades ?? 1), s: i.cantidad * (f?.precio ?? p.precio) };
+      return { p, f, q: i.cantidad, u: i.cantidad * (f?.unidades ?? 1), s: i.cantidad * (f?.precio ?? p.precio) };
     });
     const falta = lineas.filter(l => lineas.filter(x => x.p === l.p).reduce((t, x) => t + x.u, 0) > l.p.libre);
     if (falta.length) throw new ErrorCys('STOCK_INSUFICIENTE', falta[0].p.nombre);
@@ -480,7 +561,12 @@ export const datosPrueba: Datos = {
     lineas.forEach(l => mover(l.p, 'venta', -l.u, 'Factura ' + numero));
     c.ventas.push({ id: v.id, numero, total, usado, clienteId: v.clienteId, items: lineas.map(({ p, u }) => ({ p, u })), dia: isoDe(new Date()),
       metodo: v.pagos.length > 1 ? 'Combinado' : NOMBRE_METODO[v.pagos[0]?.metodo ?? ''] ?? (usado ? 'Crédito a favor' : 'Efectivo'),
-      efectivo: v.pagos.filter(p => p.metodo === 'efectivo').reduce((t, p) => t + p.monto, 0) });
+      efectivo: v.pagos.filter(p => p.metodo === 'efectivo').reduce((t, p) => t + p.monto, 0), pagos: v.pagos.map(p => ({ ...p })) });
+    const ahora = new Date();
+    facturas().push({ id: v.id, dia: isoDe(ahora), hora: ahora.toTimeString().slice(0, 5), numero, clienteId: cli?.id ?? null, cliente: cli?.nombre ?? SIN_NOMBRE,
+      vendedor: 'Caja', pedido: null, pedidoId: null, caja: c.numero, estado: 'pagada', usado, cobro: null, motivo: null, devs: 0, devPaga: false,
+      pago: c.ventas[c.ventas.length - 1].metodo ?? 'Efectivo',
+      items: lineas.map(l => ({ id: 'f' + idItem++, p: l.p, forma: l.f?.nombre ?? null, unidades: l.f?.unidades ?? 1, cantidad: l.q, precio: l.f?.precio ?? l.p.precio, devuelto: 0 })) });
     return { facturaId: v.id, numero, total, creditoUsado: usado };
   },
   async retirarDinero(monto, motivo, entregadoA) {
@@ -507,21 +593,41 @@ export const datosPrueba: Datos = {
   },
   async anularFactura(id, motivo) {
     await espera();
+    puede('anular_factura');
     if (!motivo.trim()) throw new ErrorCys('FALTA_EL_MOTIVO');
-    const c = laCaja(), v = c.ventas.find(x => x.id === id && !x.anulada);
-    if (!v) throw new ErrorCys('ESA_FACTURA_NO_SE_PUEDE_ANULAR');
-    if (v.efectivo > efectivo(c)) throw new ErrorCys('NO_HAY_SUFICIENTE_EFECTIVO');
-    v.anulada = true;
-    v.items.forEach(i => mover(i.p, 'anulacion', i.u, `Factura ${v.numero} anulada`));
-    const cli = CLIENTES.find(x => x.id === v.clienteId);
-    if (cli) cli.credito += v.usado;
-    anota('fac', 'Factura anulada', `${v.numero} · ${motivo.trim()}`, v.total);
-    v.motivo = motivo.trim();
+    const f = facturas().find(x => x.id === id);
+    if (!f || (f.estado !== 'por_cobrar' && f.estado !== 'pagada')) throw new ErrorCys('ESA_FACTURA_NO_SE_PUEDE_ANULAR');
+    if (f.devs) throw new ErrorCys('YA_TIENE_UNA_DEVOLUCION');
+    if (f.caja !== null) {
+      const c = laCaja();
+      if (f.caja !== c.numero) throw new ErrorCys('SOLO_SE_ANULA_CON_LA_MISMA_CAJA_ABIERTA');
+      const v = c.ventas.find(x => x.id === id)!;
+      if (v.efectivo > efectivo(c)) throw new ErrorCys('NO_HAY_SUFICIENTE_EFECTIVO');
+      v.anulada = true; v.motivo = motivo.trim();
+    } else if (f.cobro && f.cobro.monto > 0) throw new ErrorCys('PRIMERO_DESHACE_EL_COBRO');
+    const cli = CLIENTES.find(x => x.id === f.clienteId);
+    if (cli) cli.credito += f.usado;
+    f.items.forEach(i => mover(i.p, 'anulacion', i.cantidad * i.unidades, `Factura ${f.numero} anulada · ${motivo.trim()}`));
+    f.estado = 'anulada'; f.motivo = motivo.trim(); f.cobro = null;
+    if (f.pedido !== null) {   // el pedido vuelve a la lista por facturar, con lo suyo apartado
+      let p = PEDIDOS.find(x => x.id === (f.pedidoId ?? 'p' + f.pedido));
+      if (!p) {
+        p = { id: 'p' + f.pedido, numero: f.pedido, estado: 'preparado', cliente: f.cliente, vendedor: f.vendedor, hora: f.hora, nota: null, preparadorId: 3, preparador: 'Luis',
+          items: f.items.map(i => ({ id: 'i' + idLinea++, productoId: i.p.id, codigo: i.p.codigo, producto: i.p.nombre, foto: i.p.foto, forma: i.forma, unidades: i.unidades,
+            cantidad: i.cantidad, precio: i.precio, detalle: null, preparada: i.cantidad, motivo: null })) };
+        PEDIDOS.push(p);
+      }
+      p.estado = 'preparado';
+      p.items.forEach(l => { PRODUCTOS.find(x => x.id === l.productoId)!.libre -= (l.preparada ?? 0) * l.unidades; });
+      f.pedidoId = p.id;
+    }
+    anota('fac', 'Factura anulada', `${f.numero}${f.pedido !== null ? ' · ' + f.cliente : ''} · ${motivo.trim()}`, totalF(f));
   },
   async cerrarCaja(contado) {
     await espera();
     if (!(contado >= 0)) throw new ErrorCys('CONTA_EL_EFECTIVO');
     const c = laCaja(), d = contado - efectivo(c);
+    cierres().unshift(cierreDe(c, contado));
     anota('din', 'Cierre de caja', `Caja N° ${c.numero} · ${d === 0 ? 'Cuadró' : d > 0 ? `Sobraron ${d.toLocaleString('es-PY')}` : `Faltaron ${(-d).toLocaleString('es-PY')}`}`, contado);
     caja = null;
   },
@@ -992,7 +1098,7 @@ export const datosPrueba: Datos = {
     if (yo()?.rol !== 'administrador') return [];
     return CLIENTES.map(c => ({
       id: c.id, nombre: c.nombre, razonSocial: c.razonSocial, ruc: c.ruc, direccion: c.direccion, telefono: c.telefono,
-      vendedorId: c.vendedorId, vendedor: CUENTAS.find(x => x.id === c.vendedorId)?.nombre ?? null, activo: c.activo, credito: c.credito, debe: c.debe,
+      vendedorId: c.vendedorId, vendedor: CUENTAS.find(x => x.id === c.vendedorId)?.nombre ?? null, activo: c.activo, credito: c.credito, debe: deudaDe(c.id),
       pedidosSinFacturar: PEDIDOS.filter(p => p.cliente === c.nombre && ['enviado', 'preparando', 'preparado'].includes(p.estado)).length,
     })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   },
@@ -1007,7 +1113,7 @@ export const datosPrueba: Datos = {
     if (otro) throw new ErrorCys('RUC_REPETIDO', otro.nombre);
     if (d.vendedorId !== null && !CUENTAS.some(x => x.id === d.vendedorId && x.rol === 'vendedor' && x.estado === 'activo')) throw new ErrorCys('ELEGI_UN_VENDEDOR');
     const datos = { nombre, ruc, razonSocial: t(d.razonSocial, 80), direccion: t(d.direccion, 80), telefono: t(d.telefono, 30), vendedorId: d.vendedorId };
-    if (d.id === null) { CLIENTES.push({ id: 'c' + (CLIENTES.length + 1), ...datos, credito: 0, activo: true, debe: 0 }); anota('seg', 'Cliente nuevo', nombre); return; }
+    if (d.id === null) { CLIENTES.push({ id: 'c' + (CLIENTES.length + 1), ...datos, credito: 0, activo: true }); anota('seg', 'Cliente nuevo', nombre); return; }
     const c = CLIENTES.find(x => x.id === d.id);
     if (!c) throw new ErrorCys('CLIENTE_NO_DISPONIBLE');
     Object.assign(c, datos);
@@ -1026,41 +1132,184 @@ export const datosPrueba: Datos = {
   // ---- Historial de facturas ----
   async historial(desde, hasta, texto) {
     await espera();
-    const c = yo();
-    if (c?.rol !== 'administrador' && c?.rol !== 'cajero') throw new ErrorCys('NO_AUTORIZADO');
-    const min = new Date(); min.setMonth(min.getMonth() - 3);
-    const tope = c.rol === 'cajero' && desde < isoDe(min) ? isoDe(min) : desde;
+    const c = cajero();
+    const tope = c.rol === 'cajero' && desde < tresMeses() ? tresMeses() : desde;
     const q = sinTilde(texto.trim());
-    const ruc = (f: { clienteId?: string | null }) => CLIENTES.find(x => x.id === f.clienteId)?.ruc ?? '';
-    return [...facturasDeCaja().map(f => ({ ...f, clienteId: f.v.clienteId })), ...facturas()]
+    const ruc = (f: FacP) => CLIENTES.find(x => x.id === f.clienteId)?.ruc ?? '';
+    return facturas()
       .filter(f => f.dia <= hasta && (f.dia >= tope || (c.rol === 'cajero' && f.estado === 'por_cobrar' && f.dia >= desde)))
       .filter(f => !q || sinTilde(f.cliente).includes(q) || f.numero.includes(q) || ruc(f).includes(q))
       .sort((a, b) => b.dia.localeCompare(a.dia) || b.numero.localeCompare(a.numero))
-      .map(({ id, dia, numero, cliente, vendedor, pago, estado, total }) => ({ id, dia, numero, cliente, vendedor, pago, estado, total }));
+      .map(f => ({ id: f.id, dia: f.dia, numero: f.numero, cliente: f.cliente, vendedor: f.vendedor, pago: f.pago, estado: f.estado, total: f.estado === 'anulada' ? 0 : netoF(f) }));
   },
   async verFactura(id) {
     await espera();
-    const c = yo();
-    if (c?.rol !== 'administrador' && c?.rol !== 'cajero') throw new ErrorCys('NO_AUTORIZADO');
-    const k = facturasDeCaja().find(f => f.id === id);
-    const base = (f: FacturaHis, clienteId: string | null) => {
-      const cl = CLIENTES.find(x => x.id === clienteId);
-      return { id: f.id, dia: f.dia, numero: f.numero, cliente: f.cliente, vendedor: f.vendedor, pago: f.pago, estado: f.estado, total: f.total,
-        ruc: cl?.ruc ?? null, razonSocial: cl?.razonSocial ?? null, direccion: cl?.direccion ?? null, telefono: cl?.telefono ?? null };
+    cajero();
+    const f = laFactura(id), cl = CLIENTES.find(x => x.id === f.clienteId);
+    return {
+      id: f.id, dia: f.dia, numero: f.numero, cliente: f.cliente, vendedor: f.vendedor, pago: f.pago, estado: f.estado, total: netoF(f),
+      ruc: cl?.ruc ?? null, razonSocial: cl?.razonSocial ?? null, direccion: cl?.direccion ?? null, telefono: cl?.telefono ?? null, pedido: f.pedido,
+      items: f.items.map(i => ({ nombre: nomItem(i), cantidad: i.cantidad, total: i.cantidad * i.precio })),
+      devuelto: f.items.reduce((t, i) => t + i.devuelto * i.precio, 0), credito: f.usado, motivoAnulada: f.motivo,
     };
-    if (k) return { ...base(k, k.v.clienteId), pedido: null, devuelto: 0, credito: k.v.usado, motivoAnulada: k.v.motivo ?? null,
-      items: k.v.items.map(i => ({ nombre: i.p.nombre, cantidad: i.u, total: i.u * i.p.precio })) };
+  },
+
+  // ---- Facturar pedidos y recibir cobros ----
+  async pedidosParaFacturar() {
+    await espera();
+    cajero();
+    const hoy = hoyIso(), credito = (nombre: string) => CLIENTES.find(c => c.nombre === nombre)?.credito ?? 0;
+    const por: PedidoFact[] = PEDIDOS.filter(p => p.estado === 'preparado').map(p => ({
+      id: p.id, numero: p.numero, cliente: p.cliente, vendedor: p.vendedor, hora: p.hora, nota: p.nota, creditoCliente: credito(p.cliente), factura: null,
+      items: p.items.filter(l => (l.preparada ?? 0) > 0).map(l => ({ id: l.id, productoId: l.productoId, codigo: l.codigo, producto: l.producto, foto: l.foto,
+        forma: l.forma, unidades: l.unidades, cantidad: l.preparada!, precio: l.precio, devuelto: 0 })),
+    }));
+    const hechas: PedidoFact[] = facturas().filter(f => f.pedido !== null && (f.estado === 'por_cobrar' || f.cobro?.dia === hoy || (f.dia === hoy && f.estado === 'devuelta')))
+      .map(f => ({
+        id: f.pedidoId ?? 'p' + f.pedido, numero: f.pedido!, cliente: f.cliente, vendedor: f.vendedor, hora: f.hora, nota: null, creditoCliente: credito(f.cliente),
+        items: f.items.map(lineaF),
+        factura: { id: f.id, numero: f.numero, dia: f.dia, estado: f.estado, total: totalF(f), usado: f.usado, devuelto: totalF(f) - netoF(f), pendiente: pendienteF(f),
+          cobro: f.cobro && { metodo: f.cobro.metodo, monto: f.cobro.monto, dia: f.cobro.dia }, conDevolucion: f.devs > 0 },
+      }));
+    return [...por, ...hechas];
+  },
+  async facturarPedido(id) {
+    await espera();
+    cajero();
+    const p = PEDIDOS.find(x => x.id === id);
+    if (!p || p.estado !== 'preparado') throw new ErrorCys('EL_PEDIDO_NO_ESTA_PARA_FACTURAR');
+    const cli = CLIENTES.find(c => c.nombre === p.cliente), numero = '001-001-' + String(correlativo++).padStart(7, '0');
+    const items = p.items.filter(l => (l.preparada ?? 0) > 0).map(l => ({ id: 'f' + idItem++, p: PRODUCTOS.find(x => x.id === l.productoId)!, forma: l.forma, unidades: l.unidades,
+      cantidad: l.preparada!, precio: l.precio, devuelto: 0 }));
+    items.forEach(i => { i.p.libre += i.cantidad * i.unidades; mover(i.p, 'venta', -i.cantidad * i.unidades, `Factura ${numero} · Pedido ${p.numero}`); });
+    const total = items.reduce((t, i) => t + i.cantidad * i.precio, 0), usado = cli ? Math.min(cli.credito, total) : 0;
+    if (cli) cli.credito -= usado;
+    const f: FacP = { id: 'fp' + idItem++, dia: hoyIso(), hora: p.hora, numero, clienteId: cli?.id ?? null, cliente: p.cliente, vendedor: p.vendedor, pedido: p.numero, pedidoId: p.id,
+      caja: null, estado: usado === total ? 'pagada' : 'por_cobrar', items, usado, pago: usado === total ? 'Crédito a favor' : null,
+      cobro: usado === total ? { caja: null, metodo: 'Crédito a favor', monto: 0, dia: hoyIso() } : null, motivo: null, devs: 0, devPaga: false };
+    facturas().push(f);
+    p.estado = 'facturado';
+    return { facturaId: f.id, numero, total, creditoUsado: usado, pendiente: total - usado };
+  },
+  async porCobrar(): Promise<FacturaCobro[]> {
+    await espera();
+    cajero();
+    return facturas().filter(f => f.pedido !== null && f.estado === 'por_cobrar').sort((a, b) => a.dia.localeCompare(b.dia) || a.numero.localeCompare(b.numero))
+      .map(f => ({ id: f.id, numero: f.numero, pedido: f.pedido!, cliente: f.cliente, vendedor: f.vendedor, dia: f.dia, pendiente: pendienteF(f) }));
+  },
+  async cobrosDeMiCaja() {
+    await espera();
+    cajero();
+    return (caja?.cobros ?? []).map(x => { const f = laFactura(x.facturaId); return { id: f.id, cliente: f.cliente, vendedor: f.vendedor, metodo: NOMBRE_METODO[x.metodo], monto: x.monto }; }).reverse();
+  },
+  async recibirCobros(lista) {
+    await espera();
+    cajero();
+    const c = laCaja();
+    const fs = lista.map(x => {
+      if (x.metodo !== 'efectivo' && x.metodo !== 'transferencia') throw new ErrorCys('PAGO_NO_VALIDO');
+      const f = facturas().find(y => y.id === x.facturaId);
+      if (!f || f.estado !== 'por_cobrar') throw new ErrorCys('ESA_FACTURA_YA_NO_SE_COBRA');
+      return [f, x.metodo] as const;
+    });
+    if (!fs.length) throw new ErrorCys('ELEGI_UNA_FACTURA');
+    let total = 0, ef = 0;
+    for (const [f, metodo] of fs) {
+      const m = pendienteF(f);
+      c.cobros.push({ facturaId: f.id, metodo, monto: m });
+      f.cobro = { caja: c.numero, metodo: NOMBRE_METODO[metodo], monto: m, dia: hoyIso() }; f.estado = 'pagada'; f.pago = NOMBRE_METODO[metodo];
+      total += m; if (metodo === 'efectivo') ef += m;
+    }
+    anota('din', 'Cobros recibidos', `${[...new Set(fs.map(x => x[0].vendedor))].join(', ')} · ${fs.length} factura${fs.length === 1 ? '' : 's'}`, total);
+    return { facturas: fs.length, total, efectivo: ef };
+  },
+  async deshacerCobro(id) {
+    await espera();
+    cajero();
+    const c = laCaja(), f = laFactura(id);
+    if (f.pedido === null || f.estado !== 'pagada') throw new ErrorCys('ESE_COBRO_NO_SE_PUEDE_DESHACER');
+    const k = c.cobros.findIndex(x => x.facturaId === id);
+    if (k < 0) throw new ErrorCys('SOLO_SE_DESHACE_CON_LA_MISMA_CAJA_ABIERTA');
+    if (f.devPaga) throw new ErrorCys('YA_TIENE_UNA_DEVOLUCION');
+    const x = c.cobros[k];
+    if (x.metodo === 'efectivo' && x.monto > efectivo(c)) throw new ErrorCys('NO_HAY_SUFICIENTE_EFECTIVO');
+    c.cobros.splice(k, 1);
+    f.estado = 'por_cobrar'; f.cobro = null; f.pago = null;
+    anota('din', 'Cobro deshecho', `${f.cliente} · ${f.numero}`, x.monto);
+  },
+
+  // ---- Devoluciones ----
+  async facturasParaDevolver(texto) {
+    await espera();
+    const c = cajero(), q = sinTilde(texto.trim()), tres = tresMeses();
+    const doc = (f: FacP): DocDevolucion => ({ id: f.id, numero: f.numero, cliente: f.cliente, conCliente: f.clienteId !== null,
+      detalle: f.pedido !== null ? `Pedido ${f.pedido} · ${f.vendedor}` : 'Venta en caja', pagada: f.estado === 'pagada' });
+    return facturas().filter(f => f.estado === 'por_cobrar' || (f.estado === 'pagada' && (f.dia >= tres || c.rol === 'administrador')))
+      .map(f => [f, doc(f)] as const)
+      .filter(([f, d]) => !q || sinTilde(`${d.numero} ${d.cliente} ${CLIENTES.find(x => x.id === f.clienteId)?.ruc ?? ''} ${d.detalle}`).includes(q))
+      .sort((a, b) => b[1].numero.localeCompare(a[1].numero)).slice(0, 30).map(x => x[1]);
+  },
+  async verParaDevolver(id) {
+    await espera();
+    cajero();
+    const f = laFactura(id);
+    return { id: f.id, numero: f.numero, cliente: f.cliente, conCliente: f.clienteId !== null, detalle: f.pedido !== null ? `Pedido ${f.pedido} · ${f.vendedor}` : 'Venta en caja',
+      pagada: f.estado === 'pagada', items: f.items.map(lineaF) };
+  },
+  async registrarDevolucion(id, items, motivo, destino) {
+    await espera();
+    const c = puede('registrar_devolucion');
+    if (!motivo.trim()) throw new ErrorCys('FALTA_EL_MOTIVO');
     const f = facturas().find(x => x.id === id);
-    if (!f) throw new ErrorCys('FACTURA_NO_ENCONTRADA');
-    const items = f.lineas.map(l => ({ nombre: PRODUCTOS[l.p].nombre, cantidad: l.q, total: l.vendido }));
-    return { ...base(f, f.clienteId), pedido: f.pedido, items, credito: 0, motivoAnulada: f.motivo,
-      devuelto: f.estado === 'devuelta' ? items.reduce((t, i) => t + i.total, 0) : 0 };
+    if (!f || (f.estado !== 'por_cobrar' && f.estado !== 'pagada') || (f.estado === 'pagada' && f.dia < tresMeses() && c.rol !== 'administrador'))
+      throw new ErrorCys('ESA_FACTURA_NO_TIENE_NADA_PARA_DEVOLVER');
+    let dest: 'credito_a_favor' | 'efectivo' | 'descuento' = 'descuento';
+    if (f.estado === 'pagada') {
+      if (!destino) throw new ErrorCys('ELEGI_CREDITO_O_DINERO');
+      if (destino === 'credito_a_favor' && f.clienteId === null) throw new ErrorCys('SIN_CLIENTE_SOLO_SE_DEVUELVE_DINERO');
+      dest = destino;
+    }
+    const lineas = items.map(x => ({ x, i: f.items.find(i => i.id === x.itemId) }));
+    if (!lineas.length || new Set(items.map(x => x.itemId)).size !== items.length
+      || lineas.some(({ x, i }) => !i || !Number.isInteger(x.cantidad) || x.cantidad < 1 || x.cantidad > i.cantidad - i.devuelto)) throw new ErrorCys('CANTIDAD_NO_VALIDA');
+    const monto = lineas.reduce((t, { x, i }) => t + x.cantidad * i!.precio, 0);
+    const k = dest === 'efectivo' ? laCaja() : null;
+    if (k && monto > efectivo(k)) throw new ErrorCys('NO_HAY_SUFICIENTE_EFECTIVO');
+    for (const { x, i } of lineas) { i!.devuelto += x.cantidad; mover(i!.p, 'devolucion', x.cantidad * i!.unidades, `Factura ${f.numero} · ${motivo.trim()}`); }
+    const cli = CLIENTES.find(x => x.id === f.clienteId);
+    if (dest === 'credito_a_favor') cli!.credito += monto;
+    else if (k) k.devs.push({ numero: f.numero, monto });
+    else if (f.usado > netoF(f)) { if (cli) cli.credito += f.usado - netoF(f); f.usado = netoF(f); }   // se le repone el crédito que sobra
+    f.devs++; if (dest !== 'descuento') f.devPaga = true;
+    if (f.items.every(i => i.devuelto === i.cantidad)) f.estado = 'devuelta';
+    else if (f.estado === 'por_cobrar' && pendienteF(f) === 0) { f.estado = 'pagada'; f.cobro = { caja: null, metodo: 'Crédito a favor', monto: 0, dia: hoyIso() }; }
+    const t = dest === 'efectivo' ? 'Dinero devuelto' : dest === 'credito_a_favor' ? 'Crédito a favor' : 'Descontado de la factura';
+    DEVS.unshift({ cliente: f.cliente, hora: hora(), destino: t, monto });
+    anota('fac', 'Devolución', `${f.cliente} · ${f.numero} · ${motivo.trim()} · ${t}`, monto);
+    return { monto };
+  },
+  async ultimasDevoluciones() { await espera(); cajero(); return DEVS.slice(0, 5).map(d => ({ ...d })); },
+
+  // ---- Cierres de caja ----
+  async cierresDeCaja() {
+    await espera();
+    admin();
+    const L = cierres();
+    return [...(ABIERTA ? [ABIERTA] : []), ...(caja ? [cierreDe(caja, null)] : []), ...L].map(c => ({ ...c, retiros: [...c.retiros], anuladas: [...c.anuladas], porMetodo: { ...c.porMetodo } }));
+  },
+  async revisarCaja(numero) {
+    await espera();
+    admin();
+    const c = cierres().find(x => x.numero === numero && x.contado !== null);
+    if (!c) throw new ErrorCys('CAJA_NO_ENCONTRADA');
+    c.revisada = true;
   },
 
   // ---- Seguridad ----
   async actividad() {
     await espera();
     admin();
+    semillaLog();
     return LOG.map(x => ({ ...x }));
   },
   async sesiones(): Promise<Sesion[]> {

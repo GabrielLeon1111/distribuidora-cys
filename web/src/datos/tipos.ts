@@ -133,7 +133,7 @@ export interface Datos {
   registrarCompra(c: { proveedorId: number; factura: string; items: { productoId: number; formaId: number | null; cantidad: number; costo: number }[] }): Promise<number>;
   /** mover_stock (db/03). ajuste: cantidad contada. averiado y devolucion_proveedor: lo que sale. Devuelve el stock que quedó. */
   moverStock(productoId: number, tipo: 'ajuste' | 'averiado' | 'devolucion_proveedor', cantidad: number, motivo: string): Promise<number>;
-  /** guardar_producto (db/08): alta o cambio, con formas y comisión, todo junto. */
+  /** guardar_producto (db/08 y db/09): alta o cambio, con formas y comisión, todo junto. Sin precio: no se vende todavía. */
   guardarProducto(p: ProductoGuardar): Promise<number>;
   /** activar_producto (db/08). */
   activarProducto(id: number, activo: boolean): Promise<void>;
@@ -153,16 +153,17 @@ export interface Datos {
   pagarEmpleado(p: { empleadoId: number; tipo: TipoPago; monto: number; cajaId: number | null; detalle: string }): Promise<number>;
 }
 
-/** Producto como lo ve el administrador. costo = costo promedio; comision en %. */
-export interface ProductoInv extends Producto {
-  stock: number; reservado: number; minimo: number; activo: boolean;
-  costo: number; ultimoCosto: number; comision: number;
+/** Producto como lo ve el administrador. costo = costo promedio; comision en %.
+ *  precio null: se compró pero todavía no tiene precio de venta (no se vende, db/09). */
+export interface ProductoInv extends Omit<Producto, 'precio'> {
+  precio: number | null; stock: number; reservado: number; minimo: number; activo: boolean;
+  costo: number; ultimoCosto: number; comision: number; ultimaCompra: string | null;
 }
 
 /** Alta (id null) o cambio. foto: undefined no la cambia, null la quita. */
 export interface ProductoGuardar {
   id: number | null; codigo: string; nombre: string; barras: string | null; marca: string | null; categoria: string;
-  iva: 0 | 5 | 10; precio: number; comision: number; minimo: number; foto?: string | null;
+  iva: 0 | 5 | 10; precio: number | null; comision: number; minimo: number; foto?: string | null;
   formas: { nombre: string; unidades: number; precio: number }[];
 }
 

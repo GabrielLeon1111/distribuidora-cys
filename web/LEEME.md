@@ -40,5 +40,7 @@ Cuentas de prueba (contraseña `prueba`):
   ficha con acciones; nuevo y editar producto con foto; nueva compra por unidad, docena o caja; ajuste, averiados y devolución al proveedor; comisión a varios.
   Agregado a pedido del cliente: forma "media docena" (6). El precio de cada forma se propone solo (precio de la unidad × lo que trae) y se puede cambiar.
   Ningún precio puede quedar debajo del costo: la pantalla muestra lo que costó cada forma y no deja guardar; el servidor lo valida otra vez (`PRECIO_MENOR_AL_COSTO`).
+  Comprar primero, precio después: un producto puede crearse sin precio (también desde «Nueva compra» → «Producto nuevo»). Queda
+  inactivo y no se vende hasta que se le pone precio; al ponérselo se activa solo. Filtro «Sin precio» y fecha de la última compra (db/09).
   Con Supabase: `inventario`, `guardar_producto`, `activar_producto` y `comision_a_varios` (db/08); `registrar_compra` y `mover_stock` (db/03); `lista_movimientos` (db/04).
   La foto hoy se guarda como texto (JPEG de 800 px); más adelante conviene pasarla a Supabase Storage.

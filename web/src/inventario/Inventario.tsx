@@ -2,6 +2,8 @@
 // Copia inv(), filas(), compraV(), prodV(), salV() y la ficha ver() del prototipo (diseno/index.html).
 // Agregado a pedido del cliente: forma "media docena", el precio de cada forma se propone solo
 // (precio de la unidad × lo que trae) y ningún precio puede quedar por debajo del costo.
+// También: se compra primero y el precio se pone después (db/09). Sin precio no se vende; hay un filtro
+// "Sin precio" y se ve la fecha de la última compra. En "Nueva compra" se puede crear el producto.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { datos, type Movimiento, type ProductoInv, type Proveedor, type TipoMovimiento } from '../datos';
 import { mensaje } from '../errores';
@@ -20,10 +22,11 @@ const ivaP = (a: Cuenta) => a.iva ? Math.round(gan(a) / (a.iva === 5 ? 21 : 11))
 const neto = (a: Cuenta) => gan(a) - ivaP(a) - comi(a);
 const pcos = (a: Cuenta, x: number) => x / a.costo * 100;
 const conSigno = (n: number) => (n < 0 ? '−' : '') + gs(Math.abs(n));
-const estI = (a: ProductoInv): [string, number] => !a.activo ? ['Inactivo', 0] : a.libre <= 0 ? ['Agotado', 4] : a.libre <= a.minimo ? ['Por agotarse', 3] : ['Disponible', 2];
-type Fil = 'todos' | 'min' | 'ago' | 'ina';
+const estI = (a: ProductoInv): [string, number] => a.precio === null ? ['Sin precio', 1] : !a.activo ? ['Inactivo', 0] : a.libre <= 0 ? ['Agotado', 4] : a.libre <= a.minimo ? ['Por agotarse', 3] : ['Disponible', 2];
+type Fil = 'todos' | 'min' | 'ago' | 'sinp' | 'ina';
 const FI: Record<Fil, (a: ProductoInv) => boolean> = {
-  todos: a => a.activo, min: a => a.activo && a.libre > 0 && a.libre <= a.minimo, ago: a => a.activo && a.libre <= 0, ina: a => !a.activo,
+  todos: a => a.activo || a.precio === null, min: a => a.activo && a.libre > 0 && a.libre <= a.minimo, ago: a => a.activo && a.libre <= 0,
+  sinp: a => a.precio === null, ina: a => !a.activo && a.precio !== null,
 };
 const TIPO: Record<TipoMovimiento, string> = {
   inicial: 'Stock inicial', compra: 'Compra', venta: 'Venta', anulacion: 'Anulación', devolucion: 'Devolución',
@@ -31,11 +34,12 @@ const TIPO: Record<TipoMovimiento, string> = {
 };
 const FORMAS = ['media docena', 'docena', 'paquete', 'caja', 'tira', 'fardo'];
 const TRAE: Record<string, number> = { 'media docena': 6, docena: 12 };
+const dia = (f: string | null) => f ? f.slice(8, 10) + '/' + f.slice(5, 7) + '/' + f.slice(0, 4) : '—';
 const hora = (f: string) => { const [d, h] = f.split('T'); const [, m, dd] = d.split('-'); return `${dd}/${m}, ${h.slice(0, 5)}`; };
-const formasDe = (a: ProductoInv) => [{ id: null as number | null, n: '', u: 1, p: a.precio, t: a.unidad || 'unidad' },
+const formasDe = (a: ProductoInv) => [{ id: null as number | null, n: '', u: 1, p: a.precio ?? 0, t: a.unidad || 'unidad' },
   ...a.formas.map(f => ({ id: f.id as number | null, n: f.nombre, u: f.unidades, p: f.precio, t: `${f.nombre} de ${f.unidades}` }))];
 const prom = (a: ProductoInv, q: number, u: number) => Math.round((a.stock * a.costo + q * u) / (a.stock + q));
-const cuenta = (a: ProductoInv, extra?: Partial<Cuenta>): Cuenta => ({ precio: a.precio, costo: a.costo, comision: a.comision, iva: a.iva, ...extra });
+const cuenta = (a: ProductoInv, extra?: Partial<Cuenta>): Cuenta => ({ precio: a.precio ?? 0, costo: a.costo, comision: a.comision, iva: a.iva, ...extra });
 
 const Foto = ({ a, f }: { a: { codigo: string; nombre: string; foto: string | null }; f?: string | null }) =>
   <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: foto({ c: f === '' ? '' : a.codigo, n: a.nombre, foto: f === undefined ? a.foto : f }) }} />;
@@ -80,7 +84,7 @@ export function Inventario() {
 
   if (!arts) return null;
   const art = (id: number) => arts.find(a => a.id === id)!;
-  const A = arts.filter(a => a.activo), n = (k: Fil) => arts.filter(FI[k]).length, rep = A.filter(a => a.libre <= a.minimo);
+  const A = arts.filter(a => a.activo), comprables = arts.filter(FI.todos), n = (k: Fil) => arts.filter(FI[k]).length, rep = A.filter(a => a.libre <= a.minimo);
   const cats = [...new Set(arts.map(a => a.categoria))].sort();
   const filtr = arts.filter(a => FI[fil](a) && (!cat || a.categoria === cat) && norm(a.codigo + ' ' + a.nombre + ' ' + (a.marca || '')).includes(norm(bq)));
   const aviso = (t: string, x: string) => setDlg({ k: 'aviso', t, x });
@@ -101,7 +105,7 @@ export function Inventario() {
     cuerpo = <>
       <div className="fil">
         <input id="iq" placeholder="Buscar producto" aria-label="Buscar producto" autoComplete="off" value={bq} onChange={e => setBq(e.target.value)} />
-        {([['todos', 'Todos'], ['min', `Por agotarse (${n('min')})`], ['ago', `Agotados (${n('ago')})`], ['ina', `Inactivos (${n('ina')})`]] as [Fil, string][])
+        {([['todos', 'Todos'], ['min', `Por agotarse (${n('min')})`], ['ago', `Agotados (${n('ago')})`], ['sinp', `Sin precio (${n('sinp')})`], ['ina', `Inactivos (${n('ina')})`]] as [Fil, string][])
           .map(([k, t]) => <button key={k} className={`b ${fil === k ? 'on' : ''}`} onClick={() => setFil(k)}>{t}</button>)}
         <select id="ic" aria-label="Categoría" value={cat} onChange={e => setCat(e.target.value)}>
           <option value="">Categorías</option>{cats.map(c => <option key={c}>{c}</option>)}</select>
@@ -111,23 +115,23 @@ export function Inventario() {
         <thead><tr><th>Producto</th><th className="n">Stock</th><th>Aviso</th><th className="n">Precio compra</th><th className="n">Promedio</th><th className="n">Precio venta</th>
           <th className="n">Comisión</th><th className="n">Ganancia real</th><th className="n">% ganancia</th><th></th></tr></thead>
         <tbody id="tb">{filtr.length ? filtr.map(a => {
-          const [t, c] = estI(a), re = a.reservado, z = neto(cuenta(a)), cl = `n gr ${z < 0 ? 'neg' : 'pos2'}`;
+          const [t, c] = estI(a), re = a.reservado, z = neto(cuenta(a)), cl = `n gr ${z < 0 ? 'neg' : 'pos2'}`, hay = a.costo > 0 && a.precio !== null;
           return <tr key={a.id} className={a.activo ? '' : 'ina'}>
             <td><div className="pf"><Mini a={a} /><div><button className="nm" onClick={() => setDlg({ k: 'ver', id: a.id })}>{a.nombre}</button>
               <small>{a.codigo} · {a.categoria}{a.marca ? ' · ' + a.marca : ''}</small></div></div></td>
             <td className="n" data-l="Stock"><b>{a.stock}</b>{re > 0 && <small>{re} reservados</small>}</td>
             <td data-l="Aviso"><span className={`tg t${c}`}>{t}</span></td>
-            <td className="n" data-l="Precio de compra">{a.ultimoCosto ? gs(a.ultimoCosto) : '—'}</td>
+            <td className="n" data-l="Precio de compra">{a.ultimoCosto ? gs(a.ultimoCosto) : '—'}{a.ultimaCompra && <small>el {dia(a.ultimaCompra).slice(0, 5)}</small>}</td>
             <td className="n" data-l="Promedio">{a.costo ? gs(a.costo) : '—'}</td>
-            <td className="n" data-l="Precio de venta">{gs(a.precio)}</td>
+            <td className="n" data-l="Precio de venta">{a.precio === null ? '—' : gs(a.precio)}</td>
             <td className="n" data-l="Comisión"><span className="cmw"><input key={a.id + '|' + a.comision} className="cm" id={'cm-' + a.codigo} inputMode="decimal" autoComplete="off"
               defaultValue={pc(a.comision)} aria-label={`Comisión de ${a.nombre}`}
               onInput={e => { e.currentTarget.value = soloPc(e.currentTarget.value); }}
               onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); const l = [...document.querySelectorAll<HTMLInputElement>('.cm')]; (l[l.indexOf(e.currentTarget) + 1] || l[0]).focus(); } }}
               onFocus={e => e.currentTarget.select()}
-              onBlur={e => ponComision(a, e.currentTarget.value)} />%</span><small>{gs(comi(cuenta(a)))} c/u</small></td>
-            <td className={cl} data-l="Ganancia real">{a.costo ? conSigno(z) : '—'}</td>
-            <td className={cl} data-l="% de ganancia">{a.costo ? pc(pcos(cuenta(a), z)) + '%' : '—'}</td>
+              onBlur={e => ponComision(a, e.currentTarget.value)} />%</span><small>{a.precio === null ? '—' : gs(comi(cuenta(a))) + ' c/u'}</small></td>
+            <td className={cl} data-l="Ganancia real">{hay ? conSigno(z) : '—'}</td>
+            <td className={cl} data-l="% de ganancia">{hay ? pc(pcos(cuenta(a), z)) + '%' : '—'}</td>
             <td><button className="b" id={'ac-' + a.codigo} onClick={() => setDlg({ k: 'ver', id: a.id })}>Acciones</button></td>
           </tr>;
         }) : <tr><td colSpan={10} className="mut">No hay productos con ese filtro.</td></tr>}</tbody>
@@ -152,7 +156,7 @@ export function Inventario() {
   }
 
   return <>
-    <div className="kp"><span>Stock valorizado</span><b>{gs(A.reduce((t, a) => t + a.stock * a.costo, 0))} Gs.</b></div>
+    <div className="kp"><span>Stock valorizado</span><b>{gs(comprables.reduce((t, a) => t + a.stock * a.costo, 0))} Gs.</b></div>
     <div className="card">
       <div className="row" style={{ alignItems: 'flex-start' }}>
         <div className="tabs" style={{ flex: '1 1 300px' }}>{T.map(([k, t]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}</div>
@@ -166,7 +170,7 @@ export function Inventario() {
       {dlg?.k === 'aviso' && <><h2>{dlg.t}</h2><p>{dlg.x}</p><div className="pie"><button className="b p" data-af="" onClick={cerrar}>Entendido</button></div></>}
       {dlg?.k === 'ver' && <Ficha a={art(dlg.id)} ir={setDlg} cerrar={cerrar} aviso={aviso} listo={listo} />}
       {dlg?.k === 'prod' && <ProdForm a={dlg.id === null ? null : art(dlg.id)} cats={cats} arts={arts} cerrar={cerrar} listo={listo} />}
-      {dlg?.k === 'compra' && <Compra arts={A} id={dlg.id} cerrar={cerrar} listo={listo} />}
+      {dlg?.k === 'compra' && <Compra arts={comprables} cats={cats} id={dlg.id} cerrar={cerrar} listo={listo} recargar={cargar} />}
       {dlg?.k === 'sal' && <Salida a={art(dlg.id)} t={dlg.t} cerrar={cerrar} listo={listo} />}
       {dlg?.k === 'comV' && <ComisionVarios l={filtr} cat={cat} cerrar={cerrar} listo={listo} />}
     </Dialogo>
@@ -180,6 +184,7 @@ function Ficha({ a, ir, cerrar, aviso, listo }: {
   const [t, c] = estI(a), re = a.reservado, k = cuenta(a), z = neto(k);
   const may = (t: string) => t[0].toUpperCase() + t.slice(1);
   const act = async () => {
+    if (a.precio === null) return aviso('Primero ponele precio', 'Un producto sin precio no se vende. Tocá «Editar producto» y escribí el precio de venta.');
     if (a.activo && re) return aviso('No se puede desactivar', 'Hay unidades preparadas para pedidos.');
     try { await datos.activarProducto(a.id, !a.activo); listo(); } catch (e) { aviso('No se pudo', mensaje(e)); }
   };
@@ -193,10 +198,12 @@ function Ficha({ a, ir, cerrar, aviso, listo }: {
         <p className="mut">{a.codigo} · {a.categoria}{a.marca ? ' · ' + a.marca : ''} · IVA {a.iva}%</p>
         <div className="rz"><Par t="Stock" v={a.stock} />{re > 0 && <><Par t="Reservado para pedidos" v={re} /><Par t="Libre" v={a.libre} /></>}
           <Par t="Avisar cuando queden" v={a.minimo} /><Par t="Stock valorizado" v={gs(a.stock * a.costo)} /></div>
-        <div className="rz"><Par t="Precio de compra" v={a.ultimoCosto ? gs(a.ultimoCosto) : '—'} /><Par t="Promedio" v={a.costo ? gs(a.costo) : '—'} />
-          <Par t="Precio de venta" v={gs(a.precio)} /><Par t={`Comisión (${pc(a.comision)}%)`} v={gs(comi(k))} />
-          <Par t="IVA a pagar" v={a.costo ? gs(ivaP(k)) : '—'} />
-          <Par t="Ganancia real" v={a.costo ? `${conSigno(z)} (${pc(pcos(k, z))}%)` : '—'} c={z < 0 ? 'neg' : 'pos2'} /></div>
+        <div className="rz"><Par t="Precio de compra" v={a.ultimoCosto ? gs(a.ultimoCosto) : '—'} /><Par t="Última compra" v={dia(a.ultimaCompra)} />
+          <Par t="Promedio" v={a.costo ? gs(a.costo) : '—'} />
+          <Par t="Precio de venta" v={a.precio === null ? 'Sin precio' : gs(a.precio)} c={a.precio === null ? 'neg' : undefined} />
+          <Par t={`Comisión (${pc(a.comision)}%)`} v={a.precio === null ? '—' : gs(comi(k))} />
+          <Par t="IVA a pagar" v={a.costo && a.precio !== null ? gs(ivaP(k)) : '—'} />
+          <Par t="Ganancia real" v={a.costo && a.precio !== null ? `${conSigno(z)} (${pc(pcos(k, z))}%)` : '—'} c={z < 0 ? 'neg' : 'pos2'} /></div>
         {a.formas.length > 0 && <div className="rz">{a.formas.map(f => {
           const g = neto(cuenta(a, { precio: f.precio, costo: a.costo * f.unidades }));
           return <Par key={f.id} t={`${may(f.nombre)} de ${f.unidades}: ${gs(f.precio)}`} v={a.costo ? `ganás ${conSigno(g)} (${pc(g / (a.costo * f.unidades) * 100)}%)` : '—'} c={g < 0 ? 'neg' : 'pos2'} />;
@@ -247,7 +254,7 @@ function ProdForm({ a, cats, arts, cerrar, listo }: { a: ProductoInv | null; cat
     if (!a && arts.some(y => y.codigo === c)) return setEr('Ya hay un producto con ese código.');
     if (!n) return setEr('Falta el nombre.');
     if (!cat) return setEr('Falta la categoría.');
-    if (!precio) return setEr('Falta el precio de venta.');
+    if (!precio && a && a.precio !== null) return setEr('Falta el precio de venta.');
     if (bar && arts.some(y => y.barras === bar && y.codigo !== c)) return setEr('Ese código de barras ya es de otro producto.');
     if (frm.some(f => nu(f.u) < 2 || !nu(f.p))) return setEr('En cada forma de venta, poné cuántos trae y el precio.');
     if (new Set(frm.map(f => f.n)).size < frm.length) return setEr('Hay una forma de venta repetida.');
@@ -257,7 +264,7 @@ function ProdForm({ a, cats, arts, cerrar, listo }: { a: ProductoInv | null; cat
     try {
       await datos.guardarProducto({
         id: a?.id ?? null, codigo: c, nombre: n, barras: bar || null, marca: v.m.trim() || null, categoria: cat, iva: +v.i as 5 | 10,
-        precio, comision: leePc(v.x), minimo: nu(v.s), ...(fot !== undefined ? { foto: fot } : {}),
+        precio: precio || null, comision: leePc(v.x), minimo: nu(v.s), ...(fot !== undefined ? { foto: fot } : {}),
         formas: frm.map(f => ({ nombre: f.n, unidades: nu(f.u), precio: nu(f.p) })),
       });
       listo();
@@ -296,7 +303,7 @@ function ProdForm({ a, cats, arts, cerrar, listo }: { a: ProductoInv | null; cat
         Costó {gs(cu)} · {g < 0 ? 'perdés' : 'ganás'} {gs(Math.abs(g))}{nu(f.p) < Math.ceil(cu) ? '. No puede ser menos de lo que costó.' : ''}</small>}</div>;
     }) : <p className="mut">Se vende solo por unidad.</p>}</div>
     <button type="button" className="b" style={{ marginTop: 8 }} onClick={fr1}>Agregar docena, paquete o caja</button>
-    <div className="rz" id="gv">{costo ? <><Par t="Costo promedio" v={gs(costo)} /><Par t="IVA a pagar" v={gs(ivaP(x))} /><Par t="Comisión" v={gs(comi(x))} />
+    <div className="rz" id="gv">{!precio ? <p className="mut">Sin precio de venta todavía: se puede comprar, pero no se vende hasta que le pongas precio.</p> : costo ? <><Par t="Costo promedio" v={gs(costo)} /><Par t="IVA a pagar" v={gs(ivaP(x))} /><Par t="Comisión" v={gs(comi(x))} />
       <div className="par" style={{ fontWeight: 700 }}>Ganancia real <b className={neto(x) < 0 ? 'neg' : 'pos2'}>{conSigno(neto(x))} ({pc(pcos(x, neto(x)))}%)</b></div></>
       : <><Par t="Comisión por unidad" v={gs(comi(x))} /><p className="mut">La ganancia aparece cuando cargues la primera compra.</p></>}</div>
     <Pie er={er} tx="Guardar" c="g" cerrar={cerrar} />
@@ -305,7 +312,10 @@ function ProdForm({ a, cats, arts, cerrar, listo }: { a: ProductoInv | null; cat
 
 // ---------------------------------------------------------------------------
 interface LineaCompra { id: number; formaId: number | null; cantidad: number; costo: number; q: number; u: number }
-function Compra({ arts, id, cerrar, listo }: { arts: ProductoInv[]; id: number | null; cerrar: () => void; listo: () => void }) {
+function Compra({ arts, cats, id, cerrar, listo, recargar }: {
+  arts: ProductoInv[]; cats: string[]; id: number | null; cerrar: () => void; listo: () => void; recargar: () => Promise<void>;
+}) {
+  const [nuevo, setNuevo] = useState<{ c: string; n: string; cat: string; i: string } | null>(null);
   const [provs, setProvs] = useState<Proveedor[]>([]);
   const [prov, setProv] = useState(0);
   const [fac, setFac] = useState('');
@@ -322,8 +332,10 @@ function Compra({ arts, id, cerrar, listo }: { arts: ProductoInv[]; id: number |
   let kv = '';
   if (a && F) {
     const n = q && u ? prom(a, q, u) : 0, z = n ? neto(cuenta(a, { costo: n })) : 0;
-    kv = n ? `${F.u > 1 ? `Entran ${q} a ${gs(u)} cada una. ` : ''}Promedio: ${a.costo && a.stock ? gs(a.costo) + ' → ' : ''}${gs(n)}. Vendiendo a ${gs(a.precio)}, ${z < 0 ? 'perdés' : 'te quedan'} ${gs(Math.abs(z))} (${pc(z / n * 100)}%).`
-      : `Hoy hay ${a.stock}. Última compra: ${gs(a.ultimoCosto || 0)} por ${a.unidad || 'unidad'}. Promedio: ${gs(a.costo)}.`;
+    kv = n ? `${F.u > 1 ? `Entran ${q} a ${gs(u)} cada una. ` : ''}Promedio: ${a.costo && a.stock ? gs(a.costo) + ' → ' : ''}${gs(n)}. `
+        + (a.precio === null ? 'Todavía no tiene precio de venta.' : `Vendiendo a ${gs(a.precio)}, ${z < 0 ? 'perdés' : 'te quedan'} ${gs(Math.abs(z))} (${pc(z / n * 100)}%).`)
+      : `Hoy hay ${a.stock}. Última compra: ${a.ultimaCompra ? `${gs(a.ultimoCosto || 0)} por ${a.unidad || 'unidad'}, el ${dia(a.ultimaCompra)}` : 'ninguna'}. Promedio: ${gs(a.costo)}.`
+        + (a.precio === null ? ' Sin precio de venta.' : '');
   }
   const kadd = () => {
     if (!a || !F) return;
@@ -334,6 +346,21 @@ function Compra({ arts, id, cerrar, listo }: { arts: ProductoInv[]; id: number |
     document.getElementById('kc')?.focus();
   };
   const t = l.reduce((s, x) => s + x.cantidad * x.costo, 0);
+  const crear = async () => {
+    if (!nuevo) return;
+    const c = nuevo.c.trim().toUpperCase();
+    if (!c) return setEr('Falta el código del producto nuevo.');
+    if (arts.some(y => y.codigo === c)) return setEr('Ya hay un producto con ese código.');
+    if (!nuevo.n.trim()) return setEr('Falta el nombre del producto nuevo.');
+    if (!nuevo.cat.trim()) return setEr('Falta la categoría del producto nuevo.');
+    try {
+      const id = await datos.guardarProducto({ id: null, codigo: c, nombre: nuevo.n.trim(), barras: null, marca: null, categoria: nuevo.cat.trim(),
+        iva: +nuevo.i as 5 | 10, precio: null, comision: 0, minimo: 0, formas: [] });
+      await recargar();
+      setNuevo(null); setKc(id); setKz(0); setEr('');
+      setTimeout(() => document.getElementById('kq')?.focus());
+    } catch (e) { setEr(mensaje(e)); }
+  };
   const guardar = async (ev: FormEvent) => {
     ev.preventDefault();
     if (!l.length) return setEr('Agregá al menos un producto.');
@@ -359,12 +386,22 @@ function Compra({ arts, id, cerrar, listo }: { arts: ProductoInv[]; id: number |
       <button type="button" className="b" onClick={kadd}>Agregar</button>
     </div>
     <p className="mut" id="kv" style={{ minHeight: 22, marginTop: 8 }}>{kv}</p>
+    {!nuevo ? <button type="button" className="b" onClick={() => setNuevo({ c: '', n: '', cat: '', i: '10' })}>Producto nuevo</button>
+      : <div className="rz" onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); crear(); } }}><h3 style={{ margin: 0 }}>Producto nuevo</h3><p className="mut">El precio de venta se lo ponés después, cuando tengas tiempo.</p>
+        <div className="f2">
+          <div><label htmlFor="nc">Código</label><input id="nc" maxLength={12} autoComplete="off" value={nuevo.c} onChange={e => { setNuevo({ ...nuevo, c: e.target.value }); setEr(''); }} /></div>
+          <div><label htmlFor="ni">IVA</label><select id="ni" value={nuevo.i} onChange={e => setNuevo({ ...nuevo, i: e.target.value })}>{[10, 5].map(i => <option key={i} value={i}>{i}%</option>)}</select></div>
+          <div className="w"><label htmlFor="nn">Nombre</label><input id="nn" maxLength={60} autoComplete="off" value={nuevo.n} onChange={e => { setNuevo({ ...nuevo, n: e.target.value }); setEr(''); }} /></div>
+          <div className="w"><label htmlFor="nt">Categoría</label><input id="nt" maxLength={30} list="ncl" autoComplete="off" value={nuevo.cat} onChange={e => { setNuevo({ ...nuevo, cat: e.target.value }); setEr(''); }} />
+            <datalist id="ncl">{cats.map(c => <option key={c}>{c}</option>)}</datalist></div>
+        </div>
+        <div className="pie"><button type="button" className="b" onClick={() => setNuevo(null)}>Cancelar</button><button type="button" className="b g" onClick={crear}>Crear producto</button></div></div>}
     {l.length > 0 && <><table><thead><tr><th>Producto</th><th className="n">Cant.</th><th className="n">Costo</th><th className="n">Promedio</th><th className="n">Ganancia real</th><th></th></tr></thead>
       <tbody>{l.map((x, i) => {
         const b = arts.find(y => y.id === x.id)!, n = prom(b, x.q, x.u), z = neto(cuenta(b, { costo: n }));
         return <tr key={x.id}><td>{b.nombre}</td><td className="n">{x.q}</td><td className="n">{gs(x.u)}</td>
           <td className="n">{b.costo ? gs(b.costo) + ' → ' : ''}<b>{gs(n)}</b></td>
-          <td className={`n ${z < 0 ? 'neg' : 'pos2'}`}>{gs(Math.abs(z))} ({pc(z / n * 100)}%)</td>
+          <td className={`n ${z < 0 ? 'neg' : 'pos2'}`}>{b.precio === null ? 'Sin precio' : `${gs(Math.abs(z))} (${pc(z / n * 100)}%)`}</td>
           <td className="n"><button type="button" className="b" onClick={() => setL(o => o.filter((_, j) => j !== i))}>Quitar</button></td></tr>;
       })}</tbody></table>
       <div className="par" style={{ fontSize: 19, fontWeight: 700, marginTop: 10 }}>Total de la compra <b>{gs(t)} Gs.</b></div></>}

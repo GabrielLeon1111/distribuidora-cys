@@ -160,12 +160,17 @@ for (const p of PEDIDOS) if (p.estado === 'preparando' || p.estado === 'preparad
   for (const l of p.items) if (l.preparada) PRODUCTOS.find(x => x.id === l.productoId)!.libre -= l.preparada * l.unidades;
 
 // ---- Inventario: costos, comisión y aviso de cada producto (los del prototipo) ----
-const INV = new Map<number, { costo: number; ultimo: number; comision: number; minimo: number; activo: boolean }>(([
+const INV = new Map<number, { costo: number; ultimo: number; comision: number; minimo: number; activo: boolean; sinPrecio?: boolean; compra: string | null }>(([
   ['A001', 31000, 31500, 2, 15], ['A002', 6200, 6200, 1.5, 20], ['A003', 11600, 11800, 2, 12], ['A004', 10400, 10700, 3, 15],
   ['A005', 3700, 3700, 3, 24], ['A006', 4300, 4300, 2.5, 20], ['B001', 9800, 9900, 2, 18], ['B002', 2050, 2050, 2, 48],
   ['L001', 6300, 6300, 4, 12], ['L002', 12100, 12100, 4, 30], ['L003', 4600, 4600, 4, 12], ['Z001', 10500, 10500, 3, 24],
 ] as [string, number, number, number, number][]).map(([c, costo, ultimo, comision, minimo]) =>
-  [PRODUCTOS.find(p => p.codigo === c)!.id, { costo, ultimo, comision, minimo, activo: true }]));
+  [PRODUCTOS.find(p => p.codigo === c)!.id, { costo, ultimo, comision, minimo, activo: true, compra: null }]));
+// Última compra de cada uno (días atrás), y un producto comprado hoy que todavía no tiene precio
+const diasAtras = (n: number, h = '09:30') => { const d = new Date(); d.setDate(d.getDate() - n); return `${isoDe(d)}T${h}`; };
+PRODUCTOS.forEach((p, i) => { INV.get(p.id)!.compra = p.codigo === 'A001' || p.codigo === 'A003' ? diasAtras(1, '15:15') : diasAtras(4 + i * 3); });
+PRODUCTOS.push({ id: 13, codigo: 'G001', barras: null, nombre: 'Galletita surtida · 400 g', marca: null, categoria: 'Golosinas', unidad: 'unidad', iva: 10, precio: 0, libre: 24, foto: null, formas: [] });
+INV.set(13, { costo: 9000, ultimo: 9000, comision: 0, minimo: 0, activo: false, sinPrecio: true, compra: diasAtras(0, '08:10') });
 const reservado = (id: number) => PEDIDOS.reduce((t, p) => t + (p.estado === 'preparando' || p.estado === 'preparado'
   ? p.items.reduce((x, l) => x + (l.productoId === id ? (l.preparada ?? 0) * l.unidades : 0), 0) : 0), 0);
 const stockDe = (id: number) => PRODUCTOS.find(p => p.id === id)!.libre + reservado(id);
@@ -362,7 +367,8 @@ export const datosPrueba: Datos = {
     if (yo()?.rol !== 'administrador') return [];
     return PRODUCTOS.map(p => {
       const i = INV.get(p.id)!;
-      return { ...p, formas: [...p.formas], stock: stockDe(p.id), reservado: reservado(p.id), minimo: i.minimo, activo: i.activo, costo: i.costo, ultimoCosto: i.ultimo, comision: i.comision };
+      return { ...p, precio: i.sinPrecio ? null : p.precio, formas: [...p.formas], stock: stockDe(p.id), reservado: reservado(p.id), minimo: i.minimo, activo: i.activo,
+        costo: i.costo, ultimoCosto: i.ultimo, comision: i.comision, ultimaCompra: i.compra };
     }).sort((a, b) => a.codigo.localeCompare(b.codigo));
   },
   async movimientos(despues) {
@@ -392,6 +398,7 @@ export const datosPrueba: Datos = {
       const i = INV.get(x.p.id)!, antes = stockDe(x.p.id);
       i.costo = Math.round((antes * i.costo + x.q * x.c) / (antes + x.q) * 100) / 100;
       i.ultimo = x.c;
+      i.compra = ahoraIso();
       mover(x.p, 'compra', x.q, `Factura ${f} · ${prov}`, x.c);
     }
     return COMPRAS.size;
@@ -417,8 +424,8 @@ export const datosPrueba: Datos = {
     if (g.id === null && !cod) throw new ErrorCys('FALTA_EL_CODIGO');
     if (!nom) throw new ErrorCys('FALTA_EL_NOMBRE');
     if (!cat) throw new ErrorCys('FALTA_LA_CATEGORIA');
-    if (!(g.precio > 0)) throw new ErrorCys('FALTA_EL_PRECIO');
-    if (cod.length > 12 || nom.length > 60 || (bar?.length ?? 0) > 20 || (mar?.length ?? 0) > 30 || cat.length > 30 || g.precio > 1e10
+    if (g.precio !== null && !(g.precio > 0)) throw new ErrorCys('FALTA_EL_PRECIO');
+    if (cod.length > 12 || nom.length > 60 || (bar?.length ?? 0) > 20 || (mar?.length ?? 0) > 30 || cat.length > 30 || (g.precio ?? 0) > 1e10
       || !(g.minimo >= 0 && g.minimo <= 1e6) || ![0, 5, 10].includes(g.iva) || (g.foto?.length ?? 0) > 1500000) throw new ErrorCys('DATOS_DEL_PRODUCTO');
     if (!(g.comision >= 0 && g.comision <= 100)) throw new ErrorCys('COMISION_NO_VALIDA');
     if (bar && PRODUCTOS.some(x => x.barras === bar && x.id !== g.id)) throw new ErrorCys('BARRAS_REPETIDO');
@@ -428,18 +435,22 @@ export const datosPrueba: Datos = {
     if (g.id !== null && !p) throw new ErrorCys('PRODUCTO_NO_DISPONIBLE');
     if (!p && PRODUCTOS.some(x => x.codigo === cod)) throw new ErrorCys('CODIGO_REPETIDO');
     const costo = p ? INV.get(p.id)!.costo : 0;
+    const inv0 = p ? INV.get(p.id)! : undefined;
+    if (inv0 && !inv0.sinPrecio && g.precio === null) throw new ErrorCys('FALTA_EL_PRECIO');
     if (costo > 0) {
-      if (g.precio < Math.ceil(costo)) throw new ErrorCys('PRECIO_MENOR_AL_COSTO', String(Math.ceil(costo)));
+      if (g.precio !== null && g.precio < Math.ceil(costo)) throw new ErrorCys('PRECIO_MENOR_AL_COSTO', String(Math.ceil(costo)));
       const f = g.formas.find(f => f.precio < Math.ceil(costo * f.unidades));
       if (f) throw new ErrorCys('PRECIO_MENOR_AL_COSTO', String(Math.ceil(costo * f.unidades)));
     }
     if (!p) {
-      p = { id: idProducto++, codigo: cod, barras: null, nombre: nom, marca: null, categoria: cat, unidad: 'unidad', iva: g.iva, precio: g.precio, libre: 0, foto: null, formas: [] };
+      p = { id: idProducto++, codigo: cod, barras: null, nombre: nom, marca: null, categoria: cat, unidad: 'unidad', iva: g.iva, precio: g.precio ?? 0, libre: 0, foto: null, formas: [] };
       PRODUCTOS.push(p);
-      INV.set(p.id, { costo: 0, ultimo: 0, comision: 0, minimo: 0, activo: true });
+      INV.set(p.id, { costo: 0, ultimo: 0, comision: 0, minimo: 0, activo: g.precio !== null, sinPrecio: g.precio === null, compra: null });
     }
     const viejas = p.formas;
-    Object.assign(p, { barras: bar, nombre: nom, marca: mar, categoria: cat, iva: g.iva, precio: g.precio,
+    const iv = INV.get(p.id)!;
+    if (iv.sinPrecio && g.precio !== null) { iv.sinPrecio = false; iv.activo = true; }   // al ponerle precio ya se vende
+    Object.assign(p, { barras: bar, nombre: nom, marca: mar, categoria: cat, iva: g.iva, precio: g.precio ?? 0,
       ...(g.foto !== undefined ? { foto: g.foto } : {}),
       formas: g.formas.map(f => {
         const n = f.nombre.trim().toLowerCase(), v = viejas.find(x => x.nombre.toLowerCase() === n);
@@ -453,6 +464,7 @@ export const datosPrueba: Datos = {
     admin();
     const i = INV.get(id);
     if (!i) throw new ErrorCys('PRODUCTO_NO_DISPONIBLE');
+    if (activo && i.sinPrecio) throw new ErrorCys('FALTA_EL_PRECIO');
     if (!activo && reservado(id) > 0) throw new ErrorCys('HAY_PRODUCTOS_APARTADOS_PARA_PEDIDOS', String(reservado(id)));
     i.activo = activo;
   },

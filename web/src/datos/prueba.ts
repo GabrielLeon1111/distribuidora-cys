@@ -6,6 +6,7 @@ import {
   type Negocio, type Producto, type Retiro, type Rol, type Agrupar, type FilaInforme, type Informe,
   type ComisionEmpleado, type PagoEmpleado, type TipoPago, type CajaParaPagar,
   type PedidoPrep, type LineaPedido, type MotivoFalta,
+  type ProductoInv, type Movimiento, type Proveedor, type TipoMovimiento,
 } from './tipos';
 
 const CUENTAS: (Cuenta & { clave: string; bloqueada?: boolean })[] = [
@@ -25,8 +26,8 @@ const FORMAS: Record<string, [string, number, number][]> = {
 const CAT: Record<string, string> = { A: 'Almacén', B: 'Bebidas', L: 'Limpieza', Z: 'Calzados' };
 let idForma = 1;
 const PRODUCTOS: Producto[] = ([
-  ['A001', 'Arroz tipo 1 · 5 kg', 38500, 37, 10], ['A002', 'Azúcar · 1 kg', 7200, 48, 10], ['A003', 'Aceite de girasol · 900 ml', 14500, 36, 10],
-  ['A004', 'Yerba mate · 500 g', 13800, 50, 5], ['A005', 'Fideo tallarín · 400 g', 4900, 80, 10], ['A006', 'Harina de trigo · 1 kg', 5600, 60, 5],
+  ['A001', 'Arroz tipo 1 · 5 kg', 38500, 40, 10], ['A002', 'Azúcar · 1 kg', 7200, 60, 10], ['A003', 'Aceite de girasol · 900 ml', 14500, 36, 10],
+  ['A004', 'Yerba mate · 500 g', 13800, 50, 5], ['A005', 'Fideo tallarín · 400 g', 4900, 80, 10], ['A006', 'Harina de trigo · 1 kg', 5600, 70, 5],
   ['B001', 'Gaseosa cola · 2 L', 12500, 48, 10], ['B002', 'Agua sin gas · 500 ml', 3000, 96, 10], ['L001', 'Detergente · 750 ml', 8900, 30, 10],
   ['L002', 'Jabón en polvo · 800 g', 15900, 24, 10], ['L003', 'Lavandina · 1 L', 6500, 0, 10], ['Z001', 'Zapatilla floreada 34/39', 15000, 60, 10],
 ] as [string, string, number, number, 0 | 5 | 10][]).map(([codigo, nombre, precio, libre, iva], i) => ({
@@ -154,6 +155,41 @@ const PEDIDOS: Ped[] = ([
       };
     }).sort((a, b) => a.producto.localeCompare(b.producto) || a.unidades - b.unidades),
   }));
+// Lo ya preparado está apartado: se descuenta de lo libre (el stock no cambia).
+for (const p of PEDIDOS) if (p.estado === 'preparando' || p.estado === 'preparado')
+  for (const l of p.items) if (l.preparada) PRODUCTOS.find(x => x.id === l.productoId)!.libre -= l.preparada * l.unidades;
+
+// ---- Inventario: costos, comisión y aviso de cada producto (los del prototipo) ----
+const INV = new Map<number, { costo: number; ultimo: number; comision: number; minimo: number; activo: boolean }>(([
+  ['A001', 31000, 31500, 2, 15], ['A002', 6200, 6200, 1.5, 20], ['A003', 11600, 11800, 2, 12], ['A004', 10400, 10700, 3, 15],
+  ['A005', 3700, 3700, 3, 24], ['A006', 4300, 4300, 2.5, 20], ['B001', 9800, 9900, 2, 18], ['B002', 2050, 2050, 2, 48],
+  ['L001', 6300, 6300, 4, 12], ['L002', 12100, 12100, 4, 30], ['L003', 4600, 4600, 4, 12], ['Z001', 10500, 10500, 3, 24],
+] as [string, number, number, number, number][]).map(([c, costo, ultimo, comision, minimo]) =>
+  [PRODUCTOS.find(p => p.codigo === c)!.id, { costo, ultimo, comision, minimo, activo: true }]));
+const reservado = (id: number) => PEDIDOS.reduce((t, p) => t + (p.estado === 'preparando' || p.estado === 'preparado'
+  ? p.items.reduce((x, l) => x + (l.productoId === id ? (l.preparada ?? 0) * l.unidades : 0), 0) : 0), 0);
+const stockDe = (id: number) => PRODUCTOS.find(p => p.id === id)!.libre + reservado(id);
+const PROVEEDORES: Proveedor[] = [{ id: 1, nombre: 'Mayorista Central' }, { id: 2, nombre: 'Bebidas del Sur' }, { id: 3, nombre: 'Distribuidora Limpia' }];
+const COMPRAS = new Set<string>(['1|001-002-0004410']);
+let idMov = 1;
+const ayer = (h: string) => { const d = new Date(); d.setDate(d.getDate() - 1); return `${isoDe(d)}T${h}`; };
+const MOVS: Movimiento[] = ([
+  ['10:20', 'B002', 'ajuste', -4, 2000, 96, 'Diferencia en el conteo'], ['15:15', 'A001', 'compra', 20, 31500, 40, 'Factura 001-002-0004410 · Mayorista Central'],
+  ['15:15', 'A003', 'compra', 24, 11800, 36, 'Factura 001-002-0004410 · Mayorista Central'], ['16:40', 'L001', 'averiado', -2, 6300, 30, 'Se rompieron en el depósito'],
+] as [string, string, TipoMovimiento, number, number, number, string][]).map(([h, c, tipo, cantidad, costo, quedo, detalle]) => ({
+  id: idMov++, fecha: ayer(h), producto: PRODUCTOS.find(p => p.codigo === c)!.nombre, tipo, cantidad, costo, quedo, detalle, quien: 'Administrador',
+})).reverse();
+const ahoraIso = () => { const d = new Date(); return `${isoDe(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+/** Mueve el stock (lo libre) y anota el movimiento, como movimientos_stock. */
+function mover(p: Producto, tipo: TipoMovimiento, cantidad: number, detalle: string | null, costo?: number) {
+  if (!cantidad) return;
+  p.libre += cantidad;
+  MOVS.unshift({ id: idMov++, fecha: ahoraIso(), producto: p.nombre, tipo, cantidad, costo: Math.round(costo ?? INV.get(p.id)!.costo),
+    quedo: stockDe(p.id), detalle, quien: yo()?.nombre ?? '' });
+}
+const admin = () => { const c = yo(); if (c?.rol !== 'administrador') throw new ErrorCys('NO_AUTORIZADO'); return c; };
+let idProducto = 100;
+
 const MOTIVOS: MotivoFalta[] = ['no_hay', 'no_llego', 'danado', 'otro'];
 /** Rol que puede preparar (app.entrar('preparador','administrador')). */
 const preparador = () => { const c = yo(); if (!c || (c.rol !== 'preparador' && c.rol !== 'administrador')) throw new ErrorCys('NO_AUTORIZADO'); return c; };
@@ -194,7 +230,7 @@ export const datosPrueba: Datos = {
     caja = { numero: proxima++, desde: hora(), inicial: monto, ventas: [], retiros: [] };
     return { numero: caja.numero, desde: caja.desde };
   },
-  async productos() { return PRODUCTOS.map(p => ({ ...p, formas: [...p.formas] })); },
+  async productos() { return PRODUCTOS.filter(p => INV.get(p.id)?.activo !== false).map(p => ({ ...p, formas: [...p.formas] })); },
   async clientes() { return CLIENTES.map(c => ({ ...c })); },
   async crearCliente(nombre, ruc) {
     await espera();
@@ -224,8 +260,8 @@ export const datosPrueba: Datos = {
     if (v.pagos.some(p => !(p.monto > 0))) throw new ErrorCys('PAGO_NO_VALIDO');
     if (v.pagos.reduce((t, p) => t + p.monto, 0) !== total - usado) throw new ErrorCys('EL_PAGO_NO_COINCIDE', String(total - usado));
     if (cli) cli.credito -= usado;
-    lineas.forEach(l => { l.p.libre -= l.u; });
     const numero = '001-001-' + String(correlativo++).padStart(7, '0');
+    lineas.forEach(l => mover(l.p, 'venta', -l.u, 'Factura ' + numero));
     c.ventas.push({ id: v.id, numero, total, usado, clienteId: v.clienteId, items: lineas.map(({ p, u }) => ({ p, u })),
       efectivo: v.pagos.filter(p => p.metodo === 'efectivo').reduce((t, p) => t + p.monto, 0) });
     return { facturaId: v.id, numero, total, creditoUsado: usado };
@@ -258,7 +294,7 @@ export const datosPrueba: Datos = {
     if (!v) throw new ErrorCys('ESA_FACTURA_NO_SE_PUEDE_ANULAR');
     if (v.efectivo > efectivo(c)) throw new ErrorCys('NO_HAY_SUFICIENTE_EFECTIVO');
     v.anulada = true;
-    v.items.forEach(i => { i.p.libre += i.u; });
+    v.items.forEach(i => mover(i.p, 'anulacion', i.u, `Factura ${v.numero} anulada`));
     const cli = CLIENTES.find(x => x.id === v.clienteId);
     if (cli) cli.credito += v.usado;
   },
@@ -318,6 +354,114 @@ export const datosPrueba: Datos = {
     // db/07: también el preparador, y también el no cumplido
     if (!p || (p.estado !== 'preparado' && p.estado !== 'no_cumplido')) throw new ErrorCys('EL_PEDIDO_NO_ESTA_PARA_FACTURAR');
     p.estado = 'preparando'; p.preparadorId = null; p.preparador = null;
+  },
+
+  // ---- Inventario ----
+  async inventario(): Promise<ProductoInv[]> {
+    await espera();
+    if (yo()?.rol !== 'administrador') return [];
+    return PRODUCTOS.map(p => {
+      const i = INV.get(p.id)!;
+      return { ...p, formas: [...p.formas], stock: stockDe(p.id), reservado: reservado(p.id), minimo: i.minimo, activo: i.activo, costo: i.costo, ultimoCosto: i.ultimo, comision: i.comision };
+    }).sort((a, b) => a.codigo.localeCompare(b.codigo));
+  },
+  async movimientos(despues) {
+    await espera();
+    if (yo()?.rol !== 'administrador') return { filas: [], siguiente: null };
+    const l = MOVS.filter(m => despues === null || m.id < despues), n = 30;
+    return { filas: l.slice(0, n).map(m => ({ ...m })), siguiente: l.length > n ? l[n - 1].id : null };
+  },
+  async proveedores() { admin(); return PROVEEDORES.map(p => ({ ...p })); },
+  async registrarCompra({ proveedorId, factura, items }) {
+    await espera();
+    admin();
+    const f = factura.trim();
+    if (!f) throw new ErrorCys('FALTA_EL_NUMERO_DE_FACTURA');
+    if (!PROVEEDORES.some(p => p.id === proveedorId)) throw new ErrorCys('ELEGI_EL_PROVEEDOR');
+    const l = items.map(x => {
+      const p = PRODUCTOS.find(y => y.id === x.productoId), fo = x.formaId === null ? null : p?.formas.find(y => y.id === x.formaId);
+      if (!p || fo === undefined || !Number.isInteger(x.cantidad) || x.cantidad < 1 || x.cantidad > 1000000 || !Number.isInteger(x.costo) || x.costo <= 0) throw new ErrorCys('REVISA_LOS_PRODUCTOS');
+      const u = fo?.unidades ?? 1;
+      return { p, q: x.cantidad * u, c: Math.round(x.costo / u * 100) / 100 };
+    });
+    if (!l.length) throw new ErrorCys('REVISA_LOS_PRODUCTOS');
+    if (COMPRAS.has(proveedorId + '|' + f)) throw new ErrorCys('ESA_FACTURA_YA_ESTA_CARGADA');
+    COMPRAS.add(proveedorId + '|' + f);
+    const prov = PROVEEDORES.find(p => p.id === proveedorId)!.nombre;
+    for (const x of [...l].sort((a, b) => a.p.id - b.p.id)) {
+      const i = INV.get(x.p.id)!, antes = stockDe(x.p.id);
+      i.costo = Math.round((antes * i.costo + x.q * x.c) / (antes + x.q) * 100) / 100;
+      i.ultimo = x.c;
+      mover(x.p, 'compra', x.q, `Factura ${f} · ${prov}`, x.c);
+    }
+    return COMPRAS.size;
+  },
+  async moverStock(productoId, tipo, cantidad, motivo) {
+    await espera();
+    admin();
+    const p = PRODUCTOS.find(x => x.id === productoId);
+    if (!p) throw new ErrorCys('PRODUCTO_NO_DISPONIBLE');
+    if (!['ajuste', 'averiado', 'devolucion_proveedor'].includes(tipo) || !Number.isInteger(cantidad) || cantidad < 0 || (cantidad === 0 && tipo !== 'ajuste')) throw new ErrorCys('CANTIDAD_NO_VALIDA');
+    if (!motivo.trim()) throw new ErrorCys('FALTA_EL_MOTIVO');
+    const st = stockDe(p.id), re = reservado(p.id), v = tipo === 'ajuste' ? cantidad - st : -cantidad;
+    if (v === 0) return st;
+    if (st + v < re) throw new ErrorCys('HAY_PRODUCTOS_APARTADOS_PARA_PEDIDOS', String(re));
+    if (st + v < 0) throw new ErrorCys('STOCK_INSUFICIENTE');
+    mover(p, tipo, v, motivo.trim());
+    return st + v;
+  },
+  async guardarProducto(g) {
+    await espera();
+    admin();
+    const cod = g.codigo.trim().toUpperCase(), nom = g.nombre.trim(), cat = g.categoria.trim(), bar = g.barras?.trim() || null, mar = g.marca?.trim() || null;
+    if (g.id === null && !cod) throw new ErrorCys('FALTA_EL_CODIGO');
+    if (!nom) throw new ErrorCys('FALTA_EL_NOMBRE');
+    if (!cat) throw new ErrorCys('FALTA_LA_CATEGORIA');
+    if (!(g.precio > 0)) throw new ErrorCys('FALTA_EL_PRECIO');
+    if (cod.length > 12 || nom.length > 60 || (bar?.length ?? 0) > 20 || (mar?.length ?? 0) > 30 || cat.length > 30 || g.precio > 1e10
+      || !(g.minimo >= 0 && g.minimo <= 1e6) || ![0, 5, 10].includes(g.iva) || (g.foto?.length ?? 0) > 1500000) throw new ErrorCys('DATOS_DEL_PRODUCTO');
+    if (!(g.comision >= 0 && g.comision <= 100)) throw new ErrorCys('COMISION_NO_VALIDA');
+    if (bar && PRODUCTOS.some(x => x.barras === bar && x.id !== g.id)) throw new ErrorCys('BARRAS_REPETIDO');
+    if (g.formas.some(f => !f.nombre.trim() || f.nombre.length > 20 || !Number.isInteger(f.unidades) || f.unidades < 2 || f.unidades > 100000 || !(f.precio > 0) || f.precio > 1e10)) throw new ErrorCys('FORMA_NO_VALIDA');
+    if (new Set(g.formas.map(f => f.nombre.trim().toLowerCase())).size < g.formas.length) throw new ErrorCys('FORMA_REPETIDA');
+    let p = g.id === null ? undefined : PRODUCTOS.find(x => x.id === g.id);
+    if (g.id !== null && !p) throw new ErrorCys('PRODUCTO_NO_DISPONIBLE');
+    if (!p && PRODUCTOS.some(x => x.codigo === cod)) throw new ErrorCys('CODIGO_REPETIDO');
+    const costo = p ? INV.get(p.id)!.costo : 0;
+    if (costo > 0) {
+      if (g.precio < Math.ceil(costo)) throw new ErrorCys('PRECIO_MENOR_AL_COSTO', String(Math.ceil(costo)));
+      const f = g.formas.find(f => f.precio < Math.ceil(costo * f.unidades));
+      if (f) throw new ErrorCys('PRECIO_MENOR_AL_COSTO', String(Math.ceil(costo * f.unidades)));
+    }
+    if (!p) {
+      p = { id: idProducto++, codigo: cod, barras: null, nombre: nom, marca: null, categoria: cat, unidad: 'unidad', iva: g.iva, precio: g.precio, libre: 0, foto: null, formas: [] };
+      PRODUCTOS.push(p);
+      INV.set(p.id, { costo: 0, ultimo: 0, comision: 0, minimo: 0, activo: true });
+    }
+    const viejas = p.formas;
+    Object.assign(p, { barras: bar, nombre: nom, marca: mar, categoria: cat, iva: g.iva, precio: g.precio,
+      ...(g.foto !== undefined ? { foto: g.foto } : {}),
+      formas: g.formas.map(f => {
+        const n = f.nombre.trim().toLowerCase(), v = viejas.find(x => x.nombre.toLowerCase() === n);
+        return { id: v?.id ?? idForma++, nombre: n, unidades: f.unidades, precio: f.precio };
+      }).sort((a, b) => a.unidades - b.unidades) });
+    Object.assign(INV.get(p.id)!, { comision: Math.round(g.comision * 10) / 10, minimo: g.minimo });
+    return p.id;
+  },
+  async activarProducto(id, activo) {
+    await espera();
+    admin();
+    const i = INV.get(id);
+    if (!i) throw new ErrorCys('PRODUCTO_NO_DISPONIBLE');
+    if (!activo && reservado(id) > 0) throw new ErrorCys('HAY_PRODUCTOS_APARTADOS_PARA_PEDIDOS', String(reservado(id)));
+    i.activo = activo;
+  },
+  async comisionAVarios(ids, pct) {
+    await espera();
+    admin();
+    if (!(pct >= 0 && pct <= 100)) throw new ErrorCys('COMISION_NO_VALIDA');
+    if (!ids.length) throw new ErrorCys('ELEGI_LOS_PRODUCTOS');
+    for (const id of ids) { const i = INV.get(id); if (i) i.comision = Math.round(pct * 10) / 10; }
   },
 
   async informe(desde: string, hasta: string, por: Agrupar): Promise<Informe> {

@@ -123,6 +123,23 @@ export interface Datos {
   /** devolver_a_preparacion: vuelve a prepararse sin dueño, con lo ya marcado. */
   devolverAPreparacion(id: string): Promise<void>;
 
+  // ---- Inventario (administrador) ----
+  /** Todos los productos, activos e inactivos, con costos y comisión, por código (inventario, db/08). */
+  inventario(): Promise<ProductoInv[]>;
+  /** lista_movimientos (db/04), del más nuevo al más viejo. despues: id del último que se vio. */
+  movimientos(despues: number | null): Promise<{ filas: Movimiento[]; siguiente: number | null }>;
+  proveedores(): Promise<Proveedor[]>;
+  /** registrar_compra (db/03). cantidad y costo son de la forma elegida (unidad, docena, caja). Fecha: hoy. */
+  registrarCompra(c: { proveedorId: number; factura: string; items: { productoId: number; formaId: number | null; cantidad: number; costo: number }[] }): Promise<number>;
+  /** mover_stock (db/03). ajuste: cantidad contada. averiado y devolucion_proveedor: lo que sale. Devuelve el stock que quedó. */
+  moverStock(productoId: number, tipo: 'ajuste' | 'averiado' | 'devolucion_proveedor', cantidad: number, motivo: string): Promise<number>;
+  /** guardar_producto (db/08): alta o cambio, con formas y comisión, todo junto. */
+  guardarProducto(p: ProductoGuardar): Promise<number>;
+  /** activar_producto (db/08). */
+  activarProducto(id: number, activo: boolean): Promise<void>;
+  /** comision_a_varios (db/08). */
+  comisionAVarios(ids: number[], pct: number): Promise<void>;
+
   // ---- Informe de ventas y ganancias (administrador) ----
   /** informe_ventas + informe_gastos (db/06), ventas_por_vendedor y productos_mas_vendidos (db/04). Fechas AAAA-MM-DD. */
   informe(desde: string, hasta: string, por: Agrupar): Promise<Informe>;
@@ -135,6 +152,26 @@ export interface Datos {
   /** Paga y deja el gasto cargado. cajaId null: por fuera de la caja. Devuelve el número del pago. */
   pagarEmpleado(p: { empleadoId: number; tipo: TipoPago; monto: number; cajaId: number | null; detalle: string }): Promise<number>;
 }
+
+/** Producto como lo ve el administrador. costo = costo promedio; comision en %. */
+export interface ProductoInv extends Producto {
+  stock: number; reservado: number; minimo: number; activo: boolean;
+  costo: number; ultimoCosto: number; comision: number;
+}
+
+/** Alta (id null) o cambio. foto: undefined no la cambia, null la quita. */
+export interface ProductoGuardar {
+  id: number | null; codigo: string; nombre: string; barras: string | null; marca: string | null; categoria: string;
+  iva: 0 | 5 | 10; precio: number; comision: number; minimo: number; foto?: string | null;
+  formas: { nombre: string; unidades: number; precio: number }[];
+}
+
+export type TipoMovimiento = 'inicial' | 'compra' | 'venta' | 'anulacion' | 'devolucion' | 'ajuste' | 'averiado' | 'devolucion_proveedor';
+export interface Movimiento {
+  id: number; fecha: string; producto: string; tipo: TipoMovimiento; cantidad: number;
+  costo: number; quedo: number; detalle: string | null; quien: string;
+}
+export interface Proveedor { id: number; nombre: string }
 
 export type EstadoPedido = 'enviado' | 'preparando' | 'preparado' | 'facturado' | 'no_cumplido' | 'cancelado';
 export type MotivoFalta = 'no_hay' | 'no_llego' | 'danado' | 'otro';

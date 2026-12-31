@@ -35,3 +35,10 @@ Cuentas de prueba (contraseña `prueba`):
   Pedido por el cliente. Pagar comisión (hasta lo que se le debe), Adelantar (puede quedar en contra), sueldo, adelanto de sueldo y otro pago (con detalle).
   Sale de una caja abierta (baja su efectivo) o por fuera. Antes de pagar pregunta "¿Seguro que le pagás a …?" y se confirma con Sí o Enter. Sin comprobante impreso, a pedido del cliente.
   Con Supabase: `comisiones_empleados`, `pagos_de_empleado`, `cajas_abiertas` y `pagar_empleado` (db/06). El servidor valida todo otra vez.
+- Inventario (`src/inventario/`), en el menú del administrador: entrar con `admin`. Capturas en `capturas/inventario/`.
+  Igual al prototipo: productos con stock, aviso, costos, comisión (se cambia en la tabla; Enter pasa al siguiente) y ganancia real; movimientos; por reponer;
+  ficha con acciones; nuevo y editar producto con foto; nueva compra por unidad, docena o caja; ajuste, averiados y devolución al proveedor; comisión a varios.
+  Agregado a pedido del cliente: forma "media docena" (6). El precio de cada forma se propone solo (precio de la unidad × lo que trae) y se puede cambiar.
+  Ningún precio puede quedar debajo del costo: la pantalla muestra lo que costó cada forma y no deja guardar; el servidor lo valida otra vez (`PRECIO_MENOR_AL_COSTO`).
+  Con Supabase: `inventario`, `guardar_producto`, `activar_producto` y `comision_a_varios` (db/08); `registrar_compra` y `mover_stock` (db/03); `lista_movimientos` (db/04).
+  La foto hoy se guarda como texto (JPEG de 800 px); más adelante conviene pasarla a Supabase Storage.

@@ -143,6 +143,7 @@ db/
   05_correcciones.sql    cambios acordados con el cliente (ver REVISION_BASE.md)
   06_informes_y_pagos.sql  pagos a empleados e informe de ventas y ganancias
   07_volver_a_preparar.sql el preparador devuelve a preparación un pedido confirmado
+  08_inventario.sql        inventario con costos, alta y cambio de productos, comisión a varios
 pruebas/                 recargar.sh, seg.py (accesos), flu.py (operaciones), pag.py (paginación)
 diseno/                  prototipo aprobado (index.html), mapa de tablas y capturas
 web/
@@ -151,6 +152,7 @@ web/
   src/pantallas/         ingreso
   src/caja/              módulo 2: caja
   src/preparar/          módulo 3: preparar pedidos
+  src/inventario/        inventario del administrador
   src/informes/          ventas y ganancias, con descarga en Excel y PDF
   src/pagos/             comisiones y pagos a empleados
   capturas/              capturas por módulo y comparaciones con el prototipo
@@ -174,9 +176,9 @@ Compilar: `npm run build` (revisa los tipos y genera `web/dist`).
 
 ## Base de datos (Supabase)
 
-Los archivos de `db/` se cargan en orden (01 a 07). Del 01 al 05 ya están aplicados en el proyecto
-de Supabase de CyS; el 06 y el 07 están probados en una base local y falta aplicarlos. Todo cambio nuevo va
-en un archivo nuevo (`08_...sql`); los anteriores no se editan.
+Los archivos de `db/` se cargan en orden (01 a 08). Del 01 al 05 ya están aplicados en el proyecto
+de Supabase de CyS; del 06 al 08 están probados en una base local y falta aplicarlos. Todo cambio nuevo va
+en un archivo nuevo (`09_...sql`); los anteriores no se editan.
 
 La web usa solo la clave pública (anon). La clave `service_role` nunca va en `web/` ni en `app/`.
 
@@ -205,7 +207,7 @@ La web usa solo la clave pública (anon). La clave `service_role` nunca va en `w
 | 3 | Preparar pedidos | Hecho, esperando visto bueno |
 | 4 | Facturar pedidos y recibir cobros | Falta |
 | 5 | Devoluciones e historial del cajero | Falta |
-| 6 | Administrador: resumen, cajas, inventario, gastos | Hechos: ventas y ganancias (Excel y PDF), comisiones y pagos. Falta el resto |
+| 6 | Administrador: resumen, cajas, inventario, gastos | Hechos: ventas y ganancias (Excel y PDF), comisiones y pagos, inventario. Falta el resto |
 | 7 | Administrador: empleados, clientes, datos y seguridad | Falta |
 | 8 | App del vendedor (Flutter) | Falta |
 

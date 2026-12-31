@@ -9,6 +9,7 @@ import { Caja } from './caja/Caja';
 import { Informe } from './informes/Informe';
 import { Comisiones } from './pagos/Comisiones';
 import { Preparar } from './preparar/Preparar';
+import { Inventario } from './inventario/Inventario';
 
 export function App() {
   const [cuenta, setCuenta] = useState<Cuenta | null | undefined>(undefined);
@@ -42,6 +43,7 @@ export function App() {
         : vista === 'prep' ? <Preparar cuenta={cuenta} alCambiar={() => datos.contadores(cuenta.rol).then(setContadores)} />
         : vista === 'resu' ? <Informe />
         : vista === 'comi' ? <Comisiones />
+        : vista === 'inv' ? <Inventario />
         : vista ? <Pendiente modulo={MODULO[vista]} /> : <SinAcceso />}
     </Marco>
   );

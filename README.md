@@ -145,6 +145,7 @@ db/
   07_volver_a_preparar.sql el preparador devuelve a preparación un pedido confirmado
   08_inventario.sql        inventario con costos, alta y cambio de productos, comisión a varios
   09_comprar_sin_precio.sql productos comprados sin precio de venta (no se venden hasta tenerlo) y última compra
+  10_graficos.sql          plata por cobrar mes a mes para los gráficos del Resumen
 pruebas/                 recargar.sh, seg.py (accesos), flu.py (operaciones), pag.py (paginación)
 diseno/                  prototipo aprobado (index.html), mapa de tablas y capturas
 web/
@@ -177,9 +178,9 @@ Compilar: `npm run build` (revisa los tipos y genera `web/dist`).
 
 ## Base de datos (Supabase)
 
-Los archivos de `db/` se cargan en orden (01 a 09). Del 01 al 09 ya están aplicados en el proyecto
-de Supabase de CyS. Todo cambio nuevo va
-en un archivo nuevo (`10_...sql`); los anteriores no se editan.
+Los archivos de `db/` se cargan en orden (01 a 10). Del 01 al 09 ya están aplicados en el proyecto
+de Supabase de CyS; el 10 está probado en una base local y falta aplicarlo. Todo cambio nuevo va
+en un archivo nuevo (`11_...sql`); los anteriores no se editan.
 
 La web usa solo la clave pública (anon). La clave `service_role` nunca va en `web/` ni en `app/`.
 

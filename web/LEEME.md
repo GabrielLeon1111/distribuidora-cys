@@ -44,3 +44,7 @@ Cuentas de prueba (contraseña `prueba`):
   inactivo y no se vende hasta que se le pone precio; al ponérselo se activa solo. Filtro «Sin precio» y fecha de la última compra (db/09).
   Con Supabase: `inventario`, `guardar_producto`, `activar_producto` y `comision_a_varios` (db/08); `registrar_compra` y `mover_stock` (db/03); `lista_movimientos` (db/04).
   La foto hoy se guarda como texto (JPEG de 800 px); más adelante conviene pasarla a Supabase Storage.
+
+- Resumen del administrador: dos números grandes (total vendido y ganancia real) para Hoy, Ayer, Esta semana, Este mes, Mes pasado, Este año o fechas elegidas.
+  Gráficos de los últimos 12 meses: ventas (barras), ganancia real (área) y plata por cobrar (línea, `por_cobrar_por_mes` de db/10), con cartel al pasar el mouse
+  o con las flechas, y tabla de los 12 meses. Lo vendido por vendedor en barras horizontales. Modo oscuro con interruptor.

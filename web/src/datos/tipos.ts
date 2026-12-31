@@ -143,6 +143,8 @@ export interface Datos {
   // ---- Informe de ventas y ganancias (administrador) ----
   /** informe_ventas + informe_gastos (db/06), ventas_por_vendedor y productos_mas_vendidos (db/04). Fechas AAAA-MM-DD. */
   informe(desde: string, hasta: string, por: Agrupar): Promise<Informe>;
+  /** por_cobrar_por_mes (db/10): lo que los clientes debían al cerrar cada mes; el último es hasta hoy. */
+  porCobrarPorMes(meses: number): Promise<CobrarMes[]>;
 
   // ---- Comisiones y pagos a empleados (administrador, db/06) ----
   comisiones(): Promise<ComisionEmpleado[]>;
@@ -215,6 +217,9 @@ export interface GastoTipo { tipo: string; cantidad: number; monto: number; yaDe
 export interface VentaVendedor { vendedor: string; facturas: number; vendido: number; ganancia: number; comision: number; parte: number }
 
 export interface VentaProducto { puesto: number; producto: string; unidades: number; vendido: number; ganancia: number }
+
+/** mes = AAAA-MM-01. monto = facturas por cobrar a fin de ese mes (el mes actual: hoy). */
+export interface CobrarMes { mes: string; monto: number; facturas: number }
 
 export interface Informe {
   negocio: string; desde: string; hasta: string; por: Agrupar;

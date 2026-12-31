@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { datos, type Agrupar, type Informe as InformeT } from '../datos';
 import { mensaje } from '../errores';
 import { gs } from '../caja/util';
+import { Meses, Vendedores } from './Graficos';
 import { COLS, COLUMNAS, FORMULA, descargarExcel, descargarPdf, nombreMes, periodo, rango, totales } from './exportar';
 
 type Modo = 'hoy' | 'ayer' | 'semana' | 'mes' | 'mesp' | 'anio' | 'unmes' | 'fechas';
@@ -107,6 +108,8 @@ export function Informe() {
             </div>
           </div>
 
+          <Meses />
+
           <div className="card" style={{ opacity: cargando ? 0.5 : 1 }}>
             <table className="inv tl">
               <thead><tr><th>{inf.por === 'mes' ? 'Mes' : 'Día'}</th>{COLUMNAS.map(c => <th key={c} className="n">{c}</th>)}</tr></thead>
@@ -127,18 +130,7 @@ export function Informe() {
           </div>
 
           <div className="g3" style={{ opacity: cargando ? 0.5 : 1 }}>
-            <div className="card">
-              <h2 className="ta">Por vendedor</h2>
-              {inf.vendedores.length ? (
-                <table>
-                  <thead><tr><th>Vendedor</th><th className="n">Vendió</th><th className="n">Ganancia</th><th className="n">Parte</th></tr></thead>
-                  <tbody>{inf.vendedores.map(v => (
-                    <tr key={v.vendedor}><td>{v.vendedor}<small className="mut" style={{ display: 'block' }}>{v.facturas} factura{v.facturas === 1 ? '' : 's'}</small></td>
-                      <td className="n">{gs(v.vendido)}</td><td className="n">{sg(v.ganancia)}</td><td className="n">{String(v.parte).replace('.', ',')} %</td></tr>
-                  ))}</tbody>
-                </table>
-              ) : <p className="mut">No hay ventas en estas fechas.</p>}
-            </div>
+            <Vendedores lista={inf.vendedores} />
             <div className="card">
               <h2 className="ta">Productos más vendidos</h2>
               {inf.productos.length ? (

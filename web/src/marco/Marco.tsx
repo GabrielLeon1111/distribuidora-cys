@@ -54,9 +54,9 @@ export function Marco({ cuenta, vista, irA, titulo, chip, contadores, alSalir, c
             </button>;
           })}
         </nav>
-        <button className="tema" id="tema" onClick={cambiarTema} aria-label={oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}>
-          <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: oscuro ? SOL : LUNA }} />
-          <span>{oscuro ? 'Modo claro' : 'Modo oscuro'}</span>
+        <button className="tema" id="tema" role="switch" aria-checked={oscuro} aria-label="Modo oscuro" onClick={cambiarTema}>
+          <span>Modo oscuro</span>
+          <i className="sw" aria-hidden="true"><b><svg viewBox="0 0 24 24" dangerouslySetInnerHTML={{ __html: oscuro ? LUNA : SOL }} /></b></i>
         </button>
         <div className="me">
           <button className="cuenta" onClick={() => setSalir(true)} aria-label={`${cuenta.nombre}, cerrar sesión`}>

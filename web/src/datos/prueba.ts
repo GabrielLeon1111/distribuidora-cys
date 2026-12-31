@@ -3,7 +3,7 @@
 // Copia las reglas del servidor (db/03 y db/05) para que los avisos salgan igual.
 import {
   ErrorCys, type CajaAbierta, type Cliente, type Contadores, type Cuenta, type Datos, type FacturaDeCaja,
-  type Negocio, type Producto, type Retiro, type Rol, type Agrupar, type FilaInforme, type Informe,
+  type Negocio, type Producto, type Retiro, type Rol, type Agrupar, type FilaInforme, type Informe, type CobrarMes,
   type ComisionEmpleado, type PagoEmpleado, type TipoPago, type CajaParaPagar,
   type PedidoPrep, type LineaPedido, type MotivoFalta,
   type ProductoInv, type Movimiento, type Proveedor, type TipoMovimiento,
@@ -524,6 +524,25 @@ export const datosPrueba: Datos = {
       gastos: [...gas].map(([k, g]) => ({ tipo: k.replace('|d', ''), cantidad: g.n, monto: g.m, yaDescontado: g.d }))
         .sort((a, b) => Number(a.yaDescontado) - Number(b.yaDescontado) || b.monto - a.monto),
     };
+  },
+
+  async porCobrarPorMes(meses: number): Promise<CobrarMes[]> {
+    await espera();
+    if (yo()?.rol !== 'administrador') return [];
+    const hoy = new Date(), out: CobrarMes[] = [];
+    // datos de prueba: queda sin cobrar parte de lo que los vendedores vendieron en los últimos 25 días del mes
+    for (let k = Math.max(1, Math.min(meses, 36)) - 1; k >= 0; k--) {
+      const ini = new Date(hoy.getFullYear(), hoy.getMonth() - k, 1);
+      const fin = k === 0 ? hoy : new Date(hoy.getFullYear(), hoy.getMonth() - k + 1, 0);
+      let monto = 0;
+      for (let i = 0; i < 25; i++) {
+        const d = new Date(fin); d.setDate(d.getDate() - i);
+        for (const l of ventasDel(isoDe(d)).lineas) if (l.v !== 2) monto += l.vendido * (0.55 - i * 0.02);
+      }
+      monto = Math.round(monto / 100) * 100;
+      out.push({ mes: isoDe(ini), monto, facturas: Math.round(monto / 380000) });
+    }
+    return out;
   },
 
   // ---- Comisiones y pagos a empleados ----

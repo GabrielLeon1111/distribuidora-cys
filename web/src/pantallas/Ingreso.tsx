@@ -1,4 +1,4 @@
-// Pantalla de ingreso: a la izquierda la marca, a la derecha usuario y contraseña.
+// Pantalla de ingreso: a la izquierda un dibujo (camión de reparto e íconos), a la derecha usuario y contraseña.
 // En el celular queda solo el formulario con el logo arriba.
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
 import { datos, type Cuenta } from '../datos';
@@ -6,11 +6,50 @@ import { mensaje } from '../errores';
 
 const OJO = '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
 const OJO_NO = '<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>';
-const PUNTOS: [string, string, string][] = [
-  ['<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>', 'Caja y cobros', 'Ventas, retiros y cierre del día.'],
-  ['<path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/>', 'Stock e inventario', 'Compras, formas de venta y lo que falta reponer.'],
-  ['<path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/>', 'Resumen del negocio', 'Cuánto se vendió y cuánto quedó de verdad.'],
+// Íconos que flotan alrededor del camión: [ícono, color (paleta de los gráficos), posición x %, y %, tamaño px, demora s]
+const FLOTAN: [string, number, number, number, number, number][] = [
+  ['<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.4a1.5 1.5 0 0 0 1.5 1.1h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7H6"/>', 1, 8, 10, 74, 0],
+  ['<path d="M10 2h4v3l2 3v12a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V8l2-3z"/><path d="M8 12h8"/>', 2, 72, 4, 64, 1.2],
+  ['<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.6"/>', 3, 86, 34, 58, .6],
+  ['<path d="M6 8h12l-1 13H7z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', 4, 0, 28, 60, 1.8],
+  ['<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>', 5, 40, 0, 56, 2.4],
+  ['<path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/>', 8, 84, 86, 52, .3],
+  ['<path d="M4 20l5-5M14 4l6 6-8 8-6-6z"/><path d="M11 7l6 6"/>', 7, 16, 82, 54, 1.5],
+  ['<path d="M12 3c2 3 5 5.5 5 9.5a5 5 0 0 1-10 0C7 8.5 10 6 12 3z"/>', 6, 50, 88, 50, 2.1],
 ];
+
+// Camión de reparto con cajas, dibujado a mano (sin imágenes de afuera).
+function Escena() {
+  return (
+    <svg className="ing-escena" viewBox="0 0 480 300" aria-hidden="true">
+      <ellipse cx="250" cy="262" rx="215" ry="14" fill="#000" opacity=".35" />
+      {/* cajas apiladas */}
+      <g>
+        <rect x="18" y="182" width="78" height="72" rx="6" fill="#c98a4b" /><rect x="18" y="182" width="78" height="14" rx="6" fill="#dba266" />
+        <rect x="51" y="182" width="12" height="72" fill="#e9c08f" opacity=".7" />
+        <rect x="30" y="122" width="62" height="60" rx="6" fill="#d39653" /><rect x="30" y="122" width="62" height="12" rx="6" fill="#e3ad72" />
+        <rect x="56" y="122" width="10" height="60" fill="#efc997" opacity=".7" />
+        <rect x="98" y="214" width="46" height="40" rx="5" fill="#b87a3e" /><rect x="116" y="214" width="9" height="40" fill="#e0b27e" opacity=".6" />
+      </g>
+      {/* caja de carga */}
+      <rect x="150" y="96" width="200" height="140" rx="12" fill="#2f6fd6" />
+      <rect x="150" y="96" width="200" height="22" rx="12" fill="#4a86e8" />
+      <rect x="150" y="206" width="200" height="12" fill="#2559b5" />
+      <text x="250" y="178" textAnchor="middle" fill="#fff" fontSize="40" fontWeight="700" letterSpacing="-1.5" fontFamily="IBM Plex Sans,system-ui,sans-serif">CyS</text>
+      {/* cabina */}
+      <path d="M350 130h52c6 0 11 3 14 8l30 44c2 3 3 6 3 10v36a8 8 0 0 1-8 8h-91z" fill="#1f4fa8" />
+      <path d="M364 142h36c4 0 7 2 9 5l22 35h-67z" fill="#a9c8ff" />
+      <path d="M364 142h14l-8 40h-6z" fill="#fff" opacity=".35" />
+      <rect x="432" y="206" width="16" height="9" rx="3" fill="#ffd36b" />
+      <rect x="350" y="214" width="98" height="10" fill="#183f87" />
+      {/* ruedas */}
+      {[205, 300, 400].map(x => <g key={x}><circle cx={x} cy="240" r="24" fill="#14161c" /><circle cx={x} cy="240" r="10" fill="#c9d2e3" /><circle cx={x} cy="240" r="4" fill="#14161c" /></g>)}
+      {/* líneas de velocidad */}
+      <g stroke="#a3bdf5" strokeWidth="4" strokeLinecap="round" opacity=".55"><path d="M108 140h28M96 160h36M116 180h18" /></g>
+    </svg>
+  );
+}
+
 const Ico = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: d }} />;
 
 export function Ingreso({ alEntrar }: { alEntrar: (c: Cuenta) => void }) {
@@ -34,16 +73,17 @@ export function Ingreso({ alEntrar }: { alEntrar: (c: Cuenta) => void }) {
     <div className="ingreso">
       <section className="ing-marca" aria-hidden="true">
         <div className="logo"><i>CyS</i><span>Distribuidora</span></div>
-        <div className="ing-txt">
-          <h1>Todo el negocio en un solo lugar.</h1>
-          <ul>{PUNTOS.map(([d, t, x]) => <li key={t}><span><Ico d={d} /></span><div><b>{t}</b><small>{x}</small></div></li>)}</ul>
+        <div className="ing-arte">
+          {FLOTAN.map(([d, c, x, y, t, dem], k) => (
+            <span key={k} className="ing-ico" style={{ left: `${x}%`, top: `${y}%`, width: t, height: t, background: `var(--c${c})`, animationDelay: `${dem}s` }}><Ico d={d} /></span>
+          ))}
+          <Escena />
         </div>
-        <small className="ing-pie">© {new Date().getFullYear()} Distribuidora CyS</small>
+        <span />
       </section>
 
       <div className="ing-lado">
         <form className="ing-form" onSubmit={entrar} onInput={() => setError('')} noValidate>
-          <div className="logo ing-movil"><i>CyS</i><span>Distribuidora</span></div>
           <h2>Iniciar sesión</h2>
           <p className="mut">Entrá con el usuario y la contraseña que te dio el administrador.</p>
 

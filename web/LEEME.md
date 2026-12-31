@@ -53,4 +53,4 @@ Cuentas de prueba (contraseña `prueba`):
 - Datos del negocio (administrador): nombre, RUC, dirección y teléfono, con la hoja impresa de ejemplo al lado.
   Con Supabase se guarda con un `update` a la tabla `negocio` (db/02 ya deja cambiar esas columnas solo al administrador).
 
-- Ingreso: marca a la izquierda y formulario a la derecha (en el celular, solo el formulario), con mostrar contraseña y aviso de mayúsculas.
+- Ingreso: a la izquierda un dibujo propio en SVG (camión de reparto, cajas e íconos de colores que flotan; en el celular va arriba), a la derecha el formulario con mostrar contraseña y aviso de mayúsculas.

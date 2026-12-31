@@ -228,13 +228,11 @@ html[data-tema=dark]{--bg:#151a23;--card:#1f2632;--sub:#293140;--ink:#eff2f8;--m
 .ingreso .logo{display:flex;gap:9px;align-items:baseline;padding:0;color:inherit;font-weight:700}
 .ingreso .logo i{width:auto;height:auto;background:none;font-style:normal;font-size:28px;font-weight:700;letter-spacing:-.03em}
 .ingreso .logo span{display:inline;font-size:14px;font-weight:400;color:#b9bdc8}
-.ing-txt h1{font-size:clamp(28px,2.6vw,38px);line-height:1.15;letter-spacing:-.02em;margin:0 0 30px;max-width:15ch}
-.ing-txt ul{list-style:none;margin:0;padding:0;display:grid;gap:20px}
-.ing-txt li{display:flex;gap:14px;align-items:flex-start}
-.ing-txt li>span{flex:none;width:40px;height:40px;border-radius:10px;background:#ffffff12;border:1px solid #ffffff1f;display:grid;place-items:center}
-.ing-txt li svg{width:20px;height:20px;fill:none;stroke:#a3bdf5;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.ing-txt b{display:block;font-size:15.5px}.ing-txt small{display:block;color:#b9bdc8;font-size:14px;margin-top:2px}
-.ing-pie{color:#7d8391;font-size:13px}
+.ing-arte{position:relative;width:min(100%,560px);aspect-ratio:1/.92;margin:0 auto;--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#e24d8b;--c6:#0aac23;--c7:#9887ef;--c8:#eb6263}
+.ing-escena{position:absolute;left:4%;right:4%;top:24%;width:92%;filter:drop-shadow(0 18px 30px #0008)}
+.ing-ico{position:absolute;z-index:1;border-radius:28%;display:grid;place-items:center;box-shadow:0 12px 28px #0007,inset 0 1px 0 #ffffff40;animation:ing-f 6s ease-in-out infinite}
+.ing-ico svg{width:52%;height:52%;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+@keyframes ing-f{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-12px) rotate(3deg)}}
 .ing-lado{display:grid;place-items:center;padding:32px 20px}
 .ing-form{width:min(400px,100%)}
 .ing-form h2{font-size:28px;letter-spacing:-.02em;margin:0 0 6px}
@@ -253,9 +251,8 @@ html[data-tema=dark]{--bg:#151a23;--card:#1f2632;--sub:#293140;--ink:#eff2f8;--m
 .ing-btn{width:100%;height:50px;border-radius:10px;font-size:16px;display:flex;align-items:center;justify-content:center;gap:10px}
 .ing-gira{width:16px;height:16px;border:2px solid #ffffff55;border-top-color:#fff;border-radius:50%;animation:ing-g .7s linear infinite}
 @keyframes ing-g{to{transform:rotate(360deg)}}
-.ing-movil{display:none!important}
-@media(max-width:900px){.ingreso{grid-template-columns:minmax(0,1fr)}.ing-marca{display:none}.ing-movil{display:flex!important;color:var(--ink)!important;margin-bottom:28px}.ing-movil span{color:var(--mut)!important}.ing-lado{place-items:start center;padding-top:56px}}
-@media(prefers-reduced-motion:reduce){.ing-gira{animation-duration:2s}}
+@media(max-width:900px){.ingreso{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.ing-marca{padding:20px 20px 8px;border-radius:0 0 24px 24px}.ing-marca>span{display:none}.ing-arte{width:min(100%,330px);margin:4px auto 10px}.ing-ico{scale:.68}.ing-lado{place-items:start center;padding:24px 20px 40px}}
+@media(prefers-reduced-motion:reduce){.ing-gira{animation-duration:2s}.ing-ico{animation:none}}
 /* Comprobante de retiro: solo se ve al imprimir */
 #imprimir{display:none}
 @media print{

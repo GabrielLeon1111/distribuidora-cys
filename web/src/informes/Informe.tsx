@@ -6,14 +6,15 @@ import { mensaje } from '../errores';
 import { gs } from '../caja/util';
 import { COLS, COLUMNAS, FORMULA, descargarExcel, descargarPdf, nombreMes, periodo, rango, totales } from './exportar';
 
-type Modo = 'hoy' | 'ayer' | 'mes' | 'mesp' | 'unmes' | 'fechas';
-const MODOS: [Modo, string][] = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['mes', 'Este mes'], ['mesp', 'Mes pasado'], ['unmes', 'Elegir mes'], ['fechas', 'Elegir fechas']];
+type Modo = 'hoy' | 'ayer' | 'semana' | 'mes' | 'mesp' | 'anio' | 'unmes' | 'fechas';
+const MODOS: [Modo, string][] = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['semana', 'Esta semana'], ['mes', 'Este mes'], ['mesp', 'Mes pasado'], ['anio', 'Este año'], ['unmes', 'Elegir mes'], ['fechas', 'Elegir fechas']];
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const hoy = () => iso(new Date());
 const atras = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
 const finDeMes = (m: string) => { const d = new Date(+m.slice(0, 4), +m.slice(5, 7), 0); return iso(d); };
 const otroMes = (m: string, k: number) => iso(new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + k, 1)).slice(0, 7);
+const dias = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
 const sg = (n: number) => (n < 0 ? '−' : '') + gs(Math.abs(n));
 
 function fechas(modo: Modo, mes: string, desde: string, hasta: string): [string, string] {
@@ -21,6 +22,8 @@ function fechas(modo: Modo, mes: string, desde: string, hasta: string): [string,
   switch (modo) {
     case 'hoy': return [h, h];
     case 'ayer': return [atras(1), atras(1)];
+    case 'semana': return [atras((new Date().getDay() + 6) % 7), h]; // desde el lunes
+    case 'anio': return [h.slice(0, 5) + '01-01', h];
     case 'mes': return [h.slice(0, 8) + '01', h];
     case 'mesp': { const m = otroMes(h.slice(0, 7), -1); return [m + '-01', finDeMes(m)]; }
     case 'unmes': { const f = finDeMes(mes); return [mes + '-01', f < h ? f : h]; }
@@ -64,7 +67,7 @@ export function Informe() {
       <div className="card">
         <h2 className="ta">Ventas y ganancias</h2>
         <div className="fil">
-          {MODOS.map(([k, n]) => <button key={k} className={`b ${modo === k ? 'on' : ''}`} onClick={() => setModo(k)}>{n}</button>)}
+          {MODOS.map(([k, n]) => <button key={k} className={`b ${modo === k ? 'on' : ''}`} onClick={() => { setModo(k); if (k === 'anio') setPor('mes'); }}>{n}</button>)}
         </div>
         {modo === 'unmes' && (
           <div className="fil">
@@ -92,11 +95,31 @@ export function Informe() {
 
       {inf && t && (
         <>
-          <div className="k3 k4" style={{ opacity: cargando ? 0.5 : 1 }}>
-            <div><span>Se vendió</span><b>{gs(t.vendido)}</b><small>{t.facturas} factura{t.facturas === 1 ? '' : 's'} · {rango(inf)}</small></div>
-            <div><span>Ganancia bruta</span><b>{sg(t.bruta)}</b><small>Lo vendido menos el costo</small></div>
-            <div><span>Gastos</span><b>{gs(t.gastos)}</b><small>{t.comisionesPagadas ? `Más ${gs(t.comisionesPagadas)} de comisiones pagadas, que no se restan otra vez` : 'Por la fecha en que se cargaron'}</small></div>
-            <div className={`osc ${t.neta < 0 ? 'men' : ''}`}><span>Ganancia neta</span><b>{sg(t.neta)}</b><small>Ya sin costo, IVA, comisión ni gastos</small></div>
+          <div className="res2" style={{ opacity: cargando ? 0.5 : 1 }}>
+            <div className="card">
+              <h2 className="ta">Total vendido</h2>
+              <b className="rgr">{gs(t.vendido)}</b>
+              <p className="mut rsub">{rango(inf)}</p>
+              <dl className="rcu">
+                <dt>Facturas</dt><dd>{gs(t.facturas)}</dd>
+                <dt>Promedio por factura</dt><dd>{gs(t.facturas ? Math.round(t.vendido / t.facturas) : 0)}</dd>
+                <dt>Promedio por día</dt><dd>{gs(Math.round(t.vendido / dias(inf.desde, inf.hasta)))}</dd>
+              </dl>
+            </div>
+            <div className="card">
+              <h2 className="ta">Ganancia real</h2>
+              <b className={`rgr ${t.neta < 0 ? 'neg' : 'pos2'}`}>{sg(t.neta)}</b>
+              <p className="mut rsub">Lo que queda de verdad, después de gastos</p>
+              <dl className="rcu">
+                <dt>Se vendió</dt><dd>{gs(t.vendido)}</dd>
+                <dt>− Costo de la mercadería</dt><dd>{gs(t.costo)}</dd>
+                <dt>− IVA a pagar</dt><dd>{gs(t.iva)}</dd>
+                <dt>− Comisión de vendedores</dt><dd>{gs(t.comision)}</dd>
+                <dt>− Gastos</dt><dd>{gs(t.gastos)}</dd>
+                <dt className="rtot">Ganancia real</dt><dd className="rtot">{sg(t.neta)}</dd>
+              </dl>
+              {t.comisionesPagadas > 0 && <p className="mut rsub" style={{ margin: '8px 0 0' }}>Las comisiones pagadas ({gs(t.comisionesPagadas)}) no se restan otra vez: ya salieron de cada venta.</p>}
+            </div>
           </div>
 
           <div className="card" style={{ opacity: cargando ? 0.5 : 1 }}>

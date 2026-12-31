@@ -49,7 +49,7 @@ interface Punto { mes: string; v: number }
 type Forma = 'linea' | 'area' | 'barras';
 
 /** Un valor por mes como línea, área o barras verticales, con cartel al pasar el mouse (o con las flechas del teclado). */
-function Grafico({ titulo, sub, puntos, signo, forma }: { titulo: string; sub: string; puntos: Punto[]; signo?: boolean; forma: Forma }) {
+function Grafico({ titulo, sub, puntos, signo, forma, color }: { titulo: string; sub: string; puntos: Punto[]; signo?: boolean; forma: Forma; color: 1 | 2 | 3 }) {
   const [caja, w] = useAncho<HTMLDivElement>();
   const [i, setI] = useState<number | null>(null);
   const H = 210, iz = 58, de = 16, ar = 14, ab = 28;
@@ -75,7 +75,7 @@ function Grafico({ titulo, sub, puntos, signo, forma }: { titulo: string; sub: s
   };
 
   return (
-    <div className="card graf">
+    <div className={`card graf c${color}`}>
       <h2 className="ta">{titulo}</h2>
       <p className="mut rsub">{sub}</p>
       <div className="gl" ref={caja}>
@@ -127,17 +127,20 @@ function Grafico({ titulo, sub, puntos, signo, forma }: { titulo: string; sub: s
 /** Barras de lo vendido por cada vendedor, de mayor a menor. */
 export function Vendedores({ lista }: { lista: VentaVendedor[] }) {
   const max = Math.max(...lista.map(v => v.vendido), 1);
+  // el color sigue a la persona, no a su puesto: orden alfabético fijo, hasta 8 colores
+  const orden = lista.map(v => v.vendedor).sort((a, b) => a.localeCompare(b, 'es'));
+  const color = (n: string) => `var(--c${(orden.indexOf(n) % 8) + 1})`;
   return (
-    <div className="card graf">
+    <div className="card graf cv">
       <h2 className="ta">Por vendedor</h2>
       <p className="mut rsub">Lo que vendió cada uno en estas fechas</p>
       {lista.length ? (
         <div className="gbs">
           {lista.map(v => (
             <div key={v.vendedor} className="gb">
-              <div className="gbn"><span>{v.vendedor}</span><b>{gs(v.vendido)}</b></div>
+              <div className="gbn"><span><i className="gpt" style={{ background: color(v.vendedor) }} />{v.vendedor}</span><b>{gs(v.vendido)}</b></div>
               <div className="gbt" title={`${v.vendedor}: ${gs(v.vendido)} · ${v.facturas} facturas · ${String(v.parte).replace('.', ',')} %`}>
-                <i style={{ width: `${Math.max((v.vendido / max) * 100, 1)}%` }} />
+                <i style={{ width: `${Math.max((v.vendido / max) * 100, 1)}%`, background: color(v.vendedor) }} />
               </div>
               <small className="mut">{v.facturas} factura{v.facturas === 1 ? '' : 's'} · {String(v.parte).replace('.', ',')} % del total · ganancia {sg(v.ganancia)}</small>
             </div>
@@ -169,10 +172,10 @@ export function Meses() {
   return (
     <>
       <div className="res2">
-        <Grafico titulo="Ventas por mes" sub="Últimos 12 meses" puntos={ventas} forma="barras" />
-        <Grafico titulo="Ganancia real por mes" sub="Después de gastos" puntos={ganancia} signo forma="area" />
+        <Grafico titulo="Ventas por mes" sub="Últimos 12 meses" puntos={ventas} forma="barras" color={1} />
+        <Grafico titulo="Ganancia real por mes" sub="Después de gastos" puntos={ganancia} signo forma="area" color={3} />
       </div>
-      <Grafico forma="linea" titulo="Plata por cobrar" sub="Lo que te debían los clientes al cerrar cada mes (el último, hasta hoy)" puntos={deuda} />
+      <Grafico forma="linea" color={2} titulo="Plata por cobrar" sub="Lo que te debían los clientes al cerrar cada mes (el último, hasta hoy)" puntos={deuda} />
       <details className="card gtab">
         <summary>Ver los 12 meses en tabla</summary>
         <table className="inv tl">

@@ -177,9 +177,9 @@ Compilar: `npm run build` (revisa los tipos y genera `web/dist`).
 
 ## Base de datos (Supabase)
 
-Los archivos de `db/` se cargan en orden (01 a 09). Del 01 al 05 ya están aplicados en el proyecto
-de Supabase de CyS; del 06 al 09 están probados en una base local y falta aplicarlos. Todo cambio nuevo va
-en un archivo nuevo (`09_...sql`); los anteriores no se editan.
+Los archivos de `db/` se cargan en orden (01 a 09). Del 01 al 09 ya están aplicados en el proyecto
+de Supabase de CyS. Todo cambio nuevo va
+en un archivo nuevo (`10_...sql`); los anteriores no se editan.
 
 La web usa solo la clave pública (anon). La clave `service_role` nunca va en `web/` ni en `app/`.
 

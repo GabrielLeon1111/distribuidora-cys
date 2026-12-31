@@ -7,6 +7,7 @@ const TEXTOS: Record<string, string | ((d?: string) => string)> = {
   USUARIO_O_CLAVE: 'Usuario o contraseña incorrectos.',
   CUENTA_BLOQUEADA: 'Tu cuenta está bloqueada. Hablá con el administrador.',
   SIN_CONEXION: 'No hay conexión. Probá de nuevo en un momento.',
+  FALTA_EL_NOMBRE_DEL_NEGOCIO: 'Falta el nombre del negocio.',
   NO_AUTORIZADO: 'No tenés permiso. Pedile al administrador que lo haga o que te habilite.',
   // caja
   PRIMERO_ABRI_LA_CAJA: 'Primero abrí la caja.',

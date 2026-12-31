@@ -10,6 +10,7 @@ import { Informe } from './informes/Informe';
 import { Comisiones } from './pagos/Comisiones';
 import { Preparar } from './preparar/Preparar';
 import { Inventario } from './inventario/Inventario';
+import { Negocio } from './gestion/Negocio';
 
 export function App() {
   const [cuenta, setCuenta] = useState<Cuenta | null | undefined>(undefined);
@@ -44,6 +45,7 @@ export function App() {
         : vista === 'resu' ? <Informe />
         : vista === 'comi' ? <Comisiones />
         : vista === 'inv' ? <Inventario />
+        : vista === 'nego' ? <Negocio />
         : vista ? <Pendiente modulo={MODULO[vista]} /> : <SinAcceso />}
     </Marco>
   );

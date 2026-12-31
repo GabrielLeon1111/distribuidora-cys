@@ -24,6 +24,8 @@ export interface Contadores {
 export interface Negocio {
   nombre: string;
   ruc: string | null;
+  direccion: string | null;
+  telefono: string | null;
   pausaMinutos: number;          // caja_pausa_minutos (0 = no se pausa)
   retiroMaximo: number | null;   // retiro_maximo (null = sin tope)
 }
@@ -91,6 +93,8 @@ export interface Datos {
   /** Caja en pausa: vuelve a pedir usuario y contraseña de la misma cuenta. */
   reanudar(usuario: string, clave: string): Promise<void>;
   negocio(): Promise<Negocio>;
+  /** Datos del negocio (administrador): nombre, RUC, dirección y teléfono. Lo vacío queda null. */
+  guardarNegocio(d: { nombre: string; ruc: string; direccion: string; telefono: string }): Promise<void>;
   contadores(rol: Rol): Promise<Contadores>;
 
   // ---- Caja (módulo 2) ----

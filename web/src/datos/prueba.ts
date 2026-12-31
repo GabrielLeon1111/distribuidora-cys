@@ -17,7 +17,7 @@ const CUENTAS: (Cuenta & { clave: string; bloqueada?: boolean })[] = [
   { id: 6, nombre: 'Pedro', usuario: 'pedro', rol: 'cajero', debeCambiarClave: false, clave: 'prueba', bloqueada: true },
 ];
 
-const NEGOCIO: Negocio = { nombre: 'Distribuidora CyS', ruc: null, pausaMinutos: 15, retiroMaximo: null };
+const NEGOCIO: Negocio = { nombre: 'Distribuidora CyS', ruc: null, direccion: 'Carapeguá', telefono: null, pausaMinutos: 15, retiroMaximo: null };
 
 // Los mismos artículos del prototipo
 const FORMAS: Record<string, [string, number, number][]> = {
@@ -224,6 +224,14 @@ export const datosPrueba: Datos = {
     if (!c || c.usuario !== usuario.trim().toLowerCase() || c.clave !== clave) throw new ErrorCys('USUARIO_O_CLAVE');
   },
   async negocio() { return { ...NEGOCIO }; },
+  async guardarNegocio(d) {
+    await espera();
+    admin();
+    const t = (x: string) => x.trim().slice(0, 80) || null;
+    const nombre = t(d.nombre);
+    if (!nombre) throw new ErrorCys('FALTA_EL_NOMBRE_DEL_NEGOCIO');
+    Object.assign(NEGOCIO, { nombre, ruc: t(d.ruc), direccion: t(d.direccion), telefono: t(d.telefono) });
+  },
   async contadores(_rol: Rol): Promise<Contadores> { return { facturar: 2, cobrar: 4, preparar: PEDIDOS.filter(p => p.estado === 'enviado' || p.estado === 'preparando').length, avisos: 7 }; },
 
   async miCaja(): Promise<CajaAbierta | null> { return caja && { numero: caja.numero, desde: caja.desde }; },

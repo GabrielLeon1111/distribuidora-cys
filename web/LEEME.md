@@ -48,3 +48,9 @@ Cuentas de prueba (contraseña `prueba`):
 - Resumen del administrador: dos números grandes (total vendido y ganancia real) para Hoy, Ayer, Esta semana, Este mes, Mes pasado, Este año o fechas elegidas.
   Gráficos de los últimos 12 meses: ventas (barras), ganancia real (área) y plata por cobrar (línea, `por_cobrar_por_mes` de db/10), con cartel al pasar el mouse
   o con las flechas, y tabla de los 12 meses. Lo vendido por vendedor en barras horizontales. Modo oscuro con interruptor.
+  La tabla por día (costo, IVA, comisión) sale solo en el Excel y el PDF.
+
+- Datos del negocio (administrador): nombre, RUC, dirección y teléfono, con la hoja impresa de ejemplo al lado.
+  Con Supabase se guarda con un `update` a la tabla `negocio` (db/02 ya deja cambiar esas columnas solo al administrador).
+
+- Ingreso: marca a la izquierda y formulario a la derecha (en el celular, solo el formulario), con mostrar contraseña y aviso de mayúsculas.

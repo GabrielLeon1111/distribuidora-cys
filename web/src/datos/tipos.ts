@@ -28,6 +28,7 @@ export interface Negocio {
   telefono: string | null;
   pausaMinutos: number;          // caja_pausa_minutos (0 = no se pausa)
   retiroMaximo: number | null;   // retiro_maximo (null = sin tope)
+  codigoParaAdmin: boolean;      // codigo_para_admin: el administrador entra con código del celular
 }
 
 /** Caja abierta del cajero (cajas). */
@@ -119,6 +120,25 @@ export interface Datos {
   eliminarEmpleado(id: number, miClave: string, pasarA: number | null): Promise<void>;
   /** Vuelve a activo con una contraseña provisoria nueva. */
   restaurarEmpleado(id: number): Promise<string>;
+
+  // ---- Recuperar la contraseña (sin sesión) ----
+  /** Manda el enlace al correo de la cuenta, si tiene. Siempre responde igual (no dice si existe).
+   *  enlaceDePrueba: solo con datos de prueba, porque no se manda ningún correo. */
+  recuperarClave(dato: string): Promise<{ enlaceDePrueba?: string }>;
+  /** Se abrió el enlace del correo para crear una contraseña nueva. */
+  hayEnlace(): boolean;
+  claveConEnlace(nueva: string): Promise<void>;
+
+  // ---- Historial de facturas (administrador y cajero) ----
+  /** Desde y hasta: AAAA-MM-DD. El cajero ve tres meses (y lo que falta cobrar siempre). */
+  historial(desde: string, hasta: string, texto: string): Promise<FacturaHis[]>;
+  verFactura(id: string): Promise<FacturaVer>;
+
+  // ---- Seguridad (administrador) ----
+  actividad(): Promise<Actividad[]>;
+  sesiones(): Promise<Sesion[]>;
+  cerrarSesion(id: string): Promise<void>;
+  guardarReglas(r: Partial<Reglas>): Promise<void>;
 
   // ---- Clientes ----
   /** Todos, también los eliminados (activo = false). */
@@ -277,7 +297,7 @@ export interface GastoNuevo { id: number | null; tipo: string; detalle: string; 
 export type EstadoEmpleado = 'activo' | 'bloqueado' | 'eliminado';
 export type Permiso = 'anular_factura' | 'retirar_dinero' | 'registrar_devolucion' | 'crear_cliente' | 'ver_comision';
 export interface Empleado {
-  id: number; nombre: string; usuario: string; telefono: string | null; rol: Rol; estado: EstadoEmpleado;
+  id: number; nombre: string; usuario: string; telefono: string | null; correo: string | null; rol: Rol; estado: EstadoEmpleado;
   claveProvisoria: boolean;          // empleado_datos.debe_cambiar_clave
   ultimaVez: string | null;          // última vez que entró
   vendioMes: number | null;          // solo vendedores
@@ -285,7 +305,7 @@ export interface Empleado {
   clientes: number;                  // clientes activos a su nombre
   pendiente: { facturas: number; deuda: number; pedidos: number; caja: boolean };
 }
-export interface DatosEmpleado { nombre: string; usuario: string; telefono: string; rol: Rol }
+export interface DatosEmpleado { nombre: string; usuario: string; telefono: string; correo: string; rol: Rol }
 
 // ---- Clientes (administrador) ----
 export interface ClienteAdm {
@@ -293,6 +313,23 @@ export interface ClienteAdm {
   vendedorId: number | null; vendedor: string | null; activo: boolean; credito: number; debe: number; pedidosSinFacturar: number;
 }
 export interface DatosCliente { id: string | null; nombre: string; razonSocial: string; ruc: string; direccion: string; telefono: string; vendedorId: number | null }
+
+// ---- Historial de facturas ----
+export type EstadoFactura = 'pagada' | 'por_cobrar' | 'devuelta' | 'anulada';
+/** Una factura en el historial (lista_facturas). vendedor 'Caja': venta en la caja. */
+export interface FacturaHis { id: string; dia: string; numero: string; cliente: string; vendedor: string; pago: string | null; estado: EstadoFactura; total: number }
+export interface FacturaVer extends FacturaHis {
+  ruc: string | null; razonSocial: string | null; direccion: string | null; telefono: string | null; pedido: number | null;
+  items: { nombre: string; cantidad: number; total: number }[]; devuelto: number; credito: number; motivoAnulada: string | null;
+}
+
+// ---- Seguridad ----
+/** din dinero, fac facturas, sto stock, pre precios, seg cuentas. */
+export type GrupoActividad = 'din' | 'fac' | 'sto' | 'pre' | 'seg';
+export interface Actividad { id: number; dia: string; hora: string; quien: string; grupo: GrupoActividad; que: string; detalle: string; monto: number }
+/** Sesión abierta (db/11 sesiones). esta: la de este equipo. */
+export interface Sesion { id: string; empleadoId: number; nombre: string; rol: Rol; equipo: string; ultima: string; esta: boolean }
+export interface Reglas { pausaMinutos: number; retiroMaximo: number | null; codigoParaAdmin: boolean }
 
 /** Error con un código del servidor (STOCK_INSUFICIENTE...). La pantalla lo traduce. */
 export class ErrorCys extends Error {

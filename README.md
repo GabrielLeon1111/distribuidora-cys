@@ -147,6 +147,7 @@ db/
   08_inventario.sql        inventario con costos, alta y cambio de productos, comisión a varios
   09_comprar_sin_precio.sql productos comprados sin precio de venta (no se venden hasta tenerlo) y última compra
   10_graficos.sql          plata por cobrar mes a mes para los gráficos del Resumen
+  11_seguridad.sql         correo para recuperar la contraseña y sesiones abiertas (ver y cerrar)
 pruebas/                 recargar.sh, seg.py (accesos), flu.py (operaciones), pag.py (paginación)
 diseno/                  prototipo aprobado (index.html), mapa de tablas y capturas
 web/
@@ -200,6 +201,10 @@ La web usa solo la clave pública (anon). La clave `service_role` nunca va en `w
 - Los cambios de precios, costos, empleados, permisos, clientes y gastos quedan en `actividad`,
   con el antes y el después. La actividad no se puede borrar.
 - Nadie se bloquea ni cambia de rol a sí mismo, y siempre queda al menos un administrador.
+- Equipos conectados: el administrador ve dónde está abierta cada cuenta y cierra la sesión de un
+  celular perdido. Bloquear o eliminar una cuenta, o darle una contraseña nueva, cierra sus sesiones.
+- ¿Olvidaste tu contraseña?: si la cuenta tiene correo, llega un enlace para crear una nueva. La
+  respuesta es la misma exista o no la cuenta, para no revelar qué usuarios hay.
 
 ## Avance por módulo
 
@@ -209,16 +214,17 @@ La web usa solo la clave pública (anon). La clave `service_role` nunca va en `w
 | 2 | Caja | Hecho, esperando visto bueno |
 | 3 | Preparar pedidos | Hecho, esperando visto bueno |
 | 4 | Facturar pedidos y recibir cobros | Falta |
-| 5 | Devoluciones e historial del cajero | Falta |
+| 5 | Devoluciones e historial del cajero | Hecho: historial (administrador y cajero). Falta: devoluciones |
 | 6 | Administrador: resumen, cajas, inventario, gastos | Hechos: resumen con gráficos, ventas y ganancias (Excel y PDF), comisiones y pagos, inventario y gastos. Falta: cajas |
-| 7 | Administrador: empleados, clientes, datos y seguridad | Hechos: empleados, clientes y datos del negocio. Falta: seguridad |
+| 7 | Administrador: empleados, clientes, datos y seguridad | Hecho: empleados, clientes, datos del negocio y seguridad (permisos, equipos, reglas y actividad) |
 | 8 | App del vendedor (Flutter) | Falta |
 
 ## Pendiente
 
 - Capa de Supabase para la web. La Edge Function de cuentas (`supabase/functions/cuentas`: alta,
-  contraseña provisoria, restaurar y cambio de usuario) está escrita pero no subida.
-- Cierre remoto de sesiones (Equipos conectados), impresión de facturas, carga de datos reales y
+  ingreso por usuario o correo, recuperar contraseña, contraseña provisoria, restaurar) está escrita
+  pero no subida, y db/10 y db/11 no están aplicados.
+- Código al celular para el administrador (2FA), impresión de facturas, carga de datos reales y
   respaldos.
 - Por decidir con el cliente: quién entrega y cobra, si la comisión se gana al cobrar o al
   facturar, y la factura electrónica (SIFEN).

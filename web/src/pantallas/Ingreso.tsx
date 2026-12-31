@@ -57,6 +57,7 @@ export function Ingreso({ alEntrar }: { alEntrar: (c: Cuenta, clave: string) => 
   const [enviando, setEnviando] = useState(false);
   const [ver, setVer] = useState(false);
   const [mayus, setMayus] = useState(false);
+  const [olvido, setOlvido] = useState<null | { mandado: boolean; prueba?: string }>(null);
 
   async function entrar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -83,6 +84,7 @@ export function Ingreso({ alEntrar }: { alEntrar: (c: Cuenta, clave: string) => 
       </section>
 
       <div className="ing-lado">
+        {olvido ? <Olvido estado={olvido} cambiar={setOlvido} volver={() => { setOlvido(null); setError(''); }} /> :
         <form className="ing-form" onSubmit={entrar} onInput={() => setError('')} noValidate>
           <h2>Iniciar sesión</h2>
           <p className="mut">Entrá con el usuario y la contraseña que te dio el administrador.</p>
@@ -105,8 +107,49 @@ export function Ingreso({ alEntrar }: { alEntrar: (c: Cuenta, clave: string) => 
 
           <div className="err" role="alert">{error}</div>
           <button className="b p ing-btn" disabled={enviando}>{enviando ? <><i className="ing-gira" aria-hidden="true" />Entrando…</> : 'Entrar'}</button>
-        </form>
+          <button type="button" className="lk3 ing-olv" onClick={() => setOlvido({ mandado: false })}>¿Olvidaste tu contraseña?</button>
+        </form>}
       </div>
     </div>
+  );
+}
+
+/** ¿Olvidaste tu contraseña?: manda el enlace al correo de la cuenta. Responde igual exista o no la cuenta. */
+function Olvido({ estado, cambiar, volver }: {
+  estado: { mandado: boolean; prueba?: string }; cambiar: (e: { mandado: boolean; prueba?: string }) => void; volver: () => void;
+}) {
+  const [dato, setDato] = useState('');
+  const [er, setEr] = useState('');
+  const [enviando, setEnviando] = useState(false);
+
+  async function mandar(e: FormEvent) {
+    e.preventDefault();
+    if (!dato.trim()) return setEr('Escribí tu usuario o tu correo.');
+    setEnviando(true);
+    try { const r = await datos.recuperarClave(dato); cambiar({ mandado: true, prueba: r.enlaceDePrueba }); }
+    catch (x) { setEr(mensaje(x)); setEnviando(false); }
+  }
+
+  if (estado.mandado) return (
+    <div className="ing-form">
+      <h2>Revisá tu correo</h2>
+      <p className="mut">Si la cuenta tiene un correo cargado, te llegó un enlace para crear una contraseña nueva. Si no tiene correo, pedile al administrador una contraseña nueva.</p>
+      {estado.prueba && <p className="ing-prueba">Datos de prueba: no se manda ningún correo. <a href={estado.prueba}>Abrir el enlace</a></p>}
+      <button type="button" className="b p ing-btn" onClick={volver} autoFocus>Volver a iniciar sesión</button>
+    </div>
+  );
+  return (
+    <form className="ing-form" onSubmit={mandar} onInput={() => setEr('')} noValidate>
+      <h2>¿Olvidaste tu contraseña?</h2>
+      <p className="mut">Escribí tu usuario o tu correo. Te mandamos un enlace para crear una nueva.</p>
+      <label htmlFor="ol">Usuario o correo</label>
+      <div className="ing-campo">
+        <Ico d='<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>' />
+        <input id="ol" autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus value={dato} onChange={e => setDato(e.target.value)} aria-invalid={!!er} />
+      </div>
+      <div className="err" role="alert">{er}</div>
+      <button className="b p ing-btn" disabled={enviando}>{enviando ? <><i className="ing-gira" aria-hidden="true" />Mandando…</> : 'Mandar enlace'}</button>
+      <button type="button" className="lk3 ing-olv" onClick={volver}>Volver a iniciar sesión</button>
+    </form>
   );
 }

@@ -30,6 +30,16 @@ const TEXTOS: Record<string, string | ((d?: string) => string)> = {
   TIENE_CLIENTES_A_SU_NOMBRE: 'Tiene clientes a su nombre. Pasalos primero a otro vendedor.',
   PERMISO_NO_VALIDO: 'Ese permiso no es de su rol.',
   ELEGI_UN_VENDEDOR: 'Elegí un vendedor activo.',
+  CORREO_NO_VALIDO: 'El correo debe ser como nombre@ejemplo.com.',
+  CORREO_REPETIDO: 'Ese correo ya es de otra cuenta.',
+  // seguridad
+  SESION_NO_ENCONTRADA: 'Esa sesión ya está cerrada.',
+  REGLA_NO_VALIDA: 'Elegí una de las opciones.',
+  PRIMERO_ENTRA_CON_EL_CODIGO: 'El código al celular todavía no está listo. Por ahora queda en No pedir.',
+  ENLACE_VENCIDO: 'Ese enlace ya no sirve. Pedí otro desde «¿Olvidaste tu contraseña?».',
+  DEMASIADOS_INTENTOS: 'Demasiados intentos. Esperá unos minutos y probá de nuevo.',
+  ESCRIBI_TU_USUARIO_O_CORREO: 'Escribí tu usuario o tu correo.',
+  FACTURA_NO_ENCONTRADA: 'Esa factura no está.',
   // clientes
   FALTA_EL_NOMBRE_DEL_LOCAL: 'Falta el nombre del local.',
   RUC_NO_VALIDO: 'El RUC o CI debe ser como 4521367-0 o 4521367.',

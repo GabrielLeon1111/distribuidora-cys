@@ -2,16 +2,16 @@
 // editar, permisos, contraseña nueva, bloquear, eliminar y restaurar.
 // La contraseña provisoria la arma el servidor y se muestra una sola vez.
 import { useEffect, useState, type FormEvent } from 'react';
-import { datos, type Cuenta, type Empleado, type Permiso, type Rol } from '../datos';
+import { datos, ErrorCys, type Cuenta, type Empleado, type Permiso, type Rol } from '../datos';
 import { mensaje } from '../errores';
 import { Dialogo } from '../marco/Dialogo';
 import { useAncho } from '../marco/usos';
 import { gs, norm } from '../caja/util';
 import { Eti, Fila, Nada, PideClave, Pie, Tabla, type Tono } from './comun';
 
-const RO: Record<Rol, string> = { administrador: 'Administrador', cajero: 'Cajera o cajero', preparador: 'Preparador', vendedor: 'Vendedor' };
+export const RO: Record<Rol, string> = { administrador: 'Administrador', cajero: 'Cajera o cajero', preparador: 'Preparador', vendedor: 'Vendedor' };
 const ROLES: Rol[] = ['administrador', 'cajero', 'preparador', 'vendedor'];
-const PM: Record<Rol, [Permiso, string][]> = {
+export const PM: Record<Rol, [Permiso, string][]> = {
   administrador: [], preparador: [],
   cajero: [['anular_factura', 'Anular facturas'], ['retirar_dinero', 'Retirar dinero de la caja'], ['registrar_devolucion', 'Registrar devoluciones']],
   vendedor: [['crear_cliente', 'Cargar clientes nuevos'], ['ver_comision', 'Ver su comisión']],
@@ -121,6 +121,7 @@ function EmpForm({ x, yo, lista, cerrar, creado, guardado }: {
   const [nombre, setNombre] = useState(x?.nombre ?? '');
   const [usuario, setUsuario] = useState(x?.usuario ?? '');
   const [telefono, setTelefono] = useState(x?.telefono ?? '');
+  const [correo, setCorreo] = useState(x?.correo ?? '');
   const [rol, setRol] = useState<Rol>(x?.rol ?? 'vendedor');
   const [er, setEr] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -132,9 +133,11 @@ function EmpForm({ x, yo, lista, cerrar, creado, guardado }: {
     if (!/^[a-z0-9._-]{3,20}$/.test(us)) return setEr('El usuario va sin espacios ni acentos, con 3 letras o más.');
     if (lista.some(y => y.id !== x?.id && y.usuario === us)) return setEr('Ese usuario ya existe.');
     if (lista.some(y => y.id !== x?.id && y.estado !== 'eliminado' && norm(y.nombre) === norm(n))) return setEr('Ya hay un empleado con ese nombre. Agregale el apellido.');
+    const co = correo.trim().toLowerCase();
+    if (co && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(co)) return setEr(mensaje(new ErrorCys('CORREO_NO_VALIDO')));
     setEnviando(true); setEr('');
     try {
-      const d = { nombre: n, usuario: us, telefono, rol };
+      const d = { nombre: n, usuario: us, telefono, correo: co, rol };
       if (x) { await datos.editarEmpleado(x.id, d); guardado(); }
       else creado(n, us, await datos.crearEmpleado(d));
     } catch (y) { setEr(mensaje(y)); setEnviando(false); }
@@ -149,6 +152,8 @@ function EmpForm({ x, yo, lista, cerrar, creado, guardado }: {
       <input id="e2" maxLength={20} autoComplete="off" autoCapitalize="none" spellCheck={false} value={usuario} onChange={e => setUsuario(e.target.value)} />
       <label htmlFor="e3">Teléfono (opcional)</label>
       <input id="e3" maxLength={20} inputMode="tel" autoComplete="off" value={telefono} onChange={e => setTelefono(e.target.value)} />
+      <label htmlFor="e5">Correo (opcional, para recuperar la contraseña)</label>
+      <input id="e5" type="email" maxLength={120} autoComplete="off" autoCapitalize="none" spellCheck={false} value={correo} onChange={e => setCorreo(e.target.value)} />
       {x?.id !== yo && <>
         <label htmlFor="e4">Rol</label>
         <select id="e4" value={rol} onChange={e => setRol(e.target.value as Rol)}>{ROLES.map(k => <option key={k} value={k}>{RO[k]}</option>)}</select>

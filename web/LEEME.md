@@ -65,4 +65,16 @@ Cuentas de prueba (contraseña `prueba`):
 - Clientes (administrador): buscar, filtrar por vendedor, cargar, editar, eliminar (si no debe ni tiene pedidos ni crédito)
   y restaurar. Con Supabase: insert y update en `clientes` (RUC único, db/05).
 
+- Historial (administrador y cajero): buscar por cliente, número o RUC, desde y hasta, meses y días; en pantalla grande las
+  facturas del día a la derecha. El cajero no ve totales y ve tres meses. Con Supabase: `lista_facturas` y `ver_factura` (db/04).
+  Para contar por mes sin traer todas las facturas va a hacer falta una consulta de resumen en el servidor (no está).
+
+- Seguridad (administrador): Permisos (tilde por empleado), Equipos conectados (`sesiones` y `cerrar_sesion`, db/11),
+  Reglas (update en `negocio`; el código al celular todavía no está y db/02 lo rechaza si no se entró con código) y
+  Actividad (`lista_actividad`, db/04). Los datos de prueba anotan en la actividad lo que se hace en la web.
+
+- ¿Olvidaste tu contraseña?: usuario o correo; con Supabase la Edge Function `cuentas` (acción `recuperar`) manda el enlace
+  con el correo de Supabase y al abrirlo se crea la contraseña nueva. Con datos de prueba no se manda nada: se muestra el
+  enlace en pantalla. El correo de cada empleado se carga en Empleados (opcional).
+
 - Ingreso: a la izquierda un dibujo propio en SVG (camión de reparto, cajas e íconos de colores que flotan; en el celular va arriba), a la derecha el formulario con mostrar contraseña y aviso de mayúsculas.

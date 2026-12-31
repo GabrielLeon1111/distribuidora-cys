@@ -8,13 +8,15 @@ export const Eti = ({ t }: { t: Tono | null | undefined }) => (t ? <span classNa
 export const Nada = ({ children }: { children: ReactNode }) => <p className="mut" style={{ padding: '14px 8px' }}>{children}</p>;
 
 /** Tabla para pantalla ancha. Columnas con '>' adelante: números, a la derecha. La primera celda abre la fila. */
-export function Tabla({ cols, filas }: { cols: string[]; filas: { k: string | number; al?: () => void; c: ReactNode[] }[] }) {
+/** Fila de la tabla, o el título de un grupo (dd: el día). */
+export type FilaT = { k: string | number; al?: () => void; c: ReactNode[] } | { k: string | number; dd: ReactNode };
+export function Tabla({ cols, filas }: { cols: string[]; filas: FilaT[] }) {
   return (
     <div style={{ overflowX: 'auto' }}>
       <table className="inv tl">
         <thead><tr>{cols.map((c, i) => <th key={i} className={c[0] === '>' ? 'n' : undefined}>{c.replace('>', '')}</th>)}</tr></thead>
         <tbody>
-          {filas.map(f => (
+          {filas.map(f => 'dd' in f ? <tr key={f.k} className="dd"><td colSpan={cols.length}>{f.dd}</td></tr> : (
             <tr key={f.k} data-a={f.al ? '' : undefined} onClick={f.al ? e => { if (!(e.target as HTMLElement).closest('button')) f.al!(); } : undefined}>
               {f.c.map((v, i) => (
                 <td key={i} className={cols[i][0] === '>' ? 'n' : undefined}>

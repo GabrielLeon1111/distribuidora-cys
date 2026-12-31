@@ -4,7 +4,7 @@ import { Marco } from './marco/Marco';
 import { INICIO, MODULO, PUEDE_VER, TITULOS } from './marco/menu';
 import { useVista } from './marco/usos';
 import { Ingreso } from './pantallas/Ingreso';
-import { CrearClave } from './pantallas/CrearClave';
+import { ClaveConEnlace, CrearClave } from './pantallas/CrearClave';
 import { Pendiente, SinAcceso } from './pantallas/Pendiente';
 import { Caja } from './caja/Caja';
 import { Informe } from './informes/Informe';
@@ -15,6 +15,8 @@ import { Negocio } from './gestion/Negocio';
 import { Gastos } from './gestion/Gastos';
 import { Empleados } from './gestion/Empleados';
 import { Clientes } from './gestion/Clientes';
+import { Historial } from './historial/Historial';
+import { Actividad, Equipos, Permisos, Reglas } from './seguridad/Seguridad';
 
 export function App() {
   const [cuenta, setCuenta] = useState<Cuenta | null | undefined>(undefined);
@@ -22,6 +24,7 @@ export function App() {
   const [contadores, setContadores] = useState<Contadores | null>(null);
   const [caja, setCaja] = useState<{ abierta: number | null; proxima: number } | null>(null);
   const [pedida, irA] = useVista();
+  const [enlace, setEnlace] = useState(() => datos.hayEnlace());   // se abrió el enlace del correo
 
   useEffect(() => { datos.sesion().then(setCuenta, () => setCuenta(null)); }, []);
   useEffect(() => {
@@ -31,6 +34,17 @@ export function App() {
       .then(([c, p]) => setCaja({ abierta: c?.numero ?? null, proxima: p }));
   }, [cuenta]);
 
+  useEffect(() => {
+    const f = () => setEnlace(datos.hayEnlace());
+    addEventListener('hashchange', f);
+    return () => removeEventListener('hashchange', f);
+  }, []);
+
+  if (enlace) return <ClaveConEnlace listo={() => {
+    history.replaceState(null, '', location.pathname + location.search);
+    setEnlace(false);
+    void datos.salir().then(() => setCuenta(null));
+  }} />;
   if (cuenta === undefined) return null;
   if (!cuenta) return <Ingreso alEntrar={(c, clave) => { setProvisoria(c.debeCambiarClave ? clave : ''); setCuenta(c); }} />;
 
@@ -57,6 +71,11 @@ export function App() {
         : vista === 'gast' ? <Gastos />
         : vista === 'emps' ? <Empleados cuenta={cuenta} />
         : vista === 'clie' ? <Clientes />
+        : vista === 'his' ? <Historial cuenta={cuenta} />
+        : vista === 'perm' ? <Permisos />
+        : vista === 'equi' ? <Equipos />
+        : vista === 'regl' ? <Reglas />
+        : vista === 'activ' ? <Actividad />
         : vista ? <Pendiente modulo={MODULO[vista]} /> : <SinAcceso />}
     </Marco>
   );

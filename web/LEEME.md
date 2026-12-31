@@ -53,4 +53,16 @@ Cuentas de prueba (contraseña `prueba`):
 - Datos del negocio (administrador): nombre, RUC, dirección y teléfono, con la hoja impresa de ejemplo al lado.
   Con Supabase se guarda con un `update` a la tabla `negocio` (db/02 ya deja cambiar esas columnas solo al administrador).
 
+- Gastos (administrador): el mes con lo ganado en ventas, los gastos y la ganancia limpia; "Falta cargar" (los que se pagan
+  todos los meses), retiros de caja para decir si fueron gasto y "En qué se fue". Los meses pasados se ven pero no se cambian
+  y los pagos a empleados no se tocan (db/05 y db/06). Con Supabase: insert, update y delete en `gastos`, y `clasificar_retiro`.
+
+- Empleados (administrador): cuenta nueva con su rol y contraseña provisoria (se muestra una sola vez), editar, permisos,
+  contraseña nueva, bloquear, eliminar (pasando sus clientes a otro vendedor) y restaurar. Al entrar con la provisoria se
+  pide crear la propia. Con Supabase: la cuenta la crea la Edge Function `cuentas`; lo demás, update en `empleados`,
+  `empleado_datos` y `permisos_quitados` (db/02 ya cuida que quede un administrador y que no se elimine a quien tiene pendientes).
+
+- Clientes (administrador): buscar, filtrar por vendedor, cargar, editar, eliminar (si no debe ni tiene pedidos ni crédito)
+  y restaurar. Con Supabase: insert y update en `clientes` (RUC único, db/05).
+
 - Ingreso: a la izquierda un dibujo propio en SVG (camión de reparto, cajas e íconos de colores que flotan; en el celular va arriba), a la derecha el formulario con mostrar contraseña y aviso de mayúsculas.

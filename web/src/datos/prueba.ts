@@ -7,15 +7,21 @@ import {
   type ComisionEmpleado, type PagoEmpleado, type TipoPago, type CajaParaPagar,
   type PedidoPrep, type LineaPedido, type MotivoFalta,
   type ProductoInv, type Movimiento, type Proveedor, type TipoMovimiento,
+  type Gasto, type RetiroARevisar, type Empleado, type EstadoEmpleado, type Permiso, type DatosEmpleado, type ClienteAdm,
 } from './tipos';
 
-const CUENTAS: (Cuenta & { clave: string; bloqueada?: boolean })[] = [
-  { id: 1, nombre: 'Administrador', usuario: 'admin', rol: 'administrador', debeCambiarClave: false, clave: 'prueba' },
-  { id: 2, nombre: 'Ana', usuario: 'ana', rol: 'cajero', debeCambiarClave: false, clave: 'prueba' },
-  { id: 3, nombre: 'Luis', usuario: 'luis', rol: 'preparador', debeCambiarClave: false, clave: 'prueba' },
-  { id: 4, nombre: 'Marcos', usuario: 'marcos', rol: 'vendedor', debeCambiarClave: false, clave: 'prueba' },
-  { id: 6, nombre: 'Pedro', usuario: 'pedro', rol: 'cajero', debeCambiarClave: false, clave: 'prueba', bloqueada: true },
-];
+type CuentaP = Cuenta & { clave: string; estado: EstadoEmpleado; telefono: string | null; quitados: Permiso[]; ultimaVez: string | null };
+const CUENTAS: CuentaP[] = ([
+  [1, 'Administrador', 'admin', 'administrador', 'activo', '0981 400 100', 'Hoy, 07:58'],
+  [2, 'Ana', 'ana', 'cajero', 'activo', '0982 115 320', 'Hoy, 07:40'],
+  [3, 'Luis', 'luis', 'preparador', 'activo', null, 'Hoy, 07:15'],
+  [4, 'Marcos', 'marcos', 'vendedor', 'activo', '0971 220 455', 'Hoy, 08:02'],
+  [5, 'Sofía', 'sofia', 'vendedor', 'activo', '0985 610 902', 'Ayer, 17:30'],
+  [6, 'Pedro', 'pedro', 'cajero', 'bloqueado', null, 'Hace 12 días'],
+  [7, 'Rosa', 'rosa', 'vendedor', 'eliminado', null, null],
+] as [number, string, string, Rol, EstadoEmpleado, string | null, string | null][]).map(([id, nombre, usuario, rol, estado, telefono, ultimaVez]) => ({
+  id, nombre, usuario, rol, estado, telefono, ultimaVez, debeCambiarClave: false, clave: 'prueba', quitados: id === 5 ? ['ver_comision'] : [],
+}));
 
 const NEGOCIO: Negocio = { nombre: 'Distribuidora CyS', ruc: null, direccion: 'Carapeguá', telefono: null, pausaMinutos: 15, retiroMaximo: null };
 
@@ -36,21 +42,26 @@ const PRODUCTOS: Producto[] = ([
   formas: (FORMAS[codigo] ?? []).map(([n, u, p]) => ({ id: idForma++, nombre: n, unidades: u, precio: p })),
 }));
 
-const CLIENTES: Cliente[] = ([
-  ['Despensa San Juan', '4521367-0', 'Juan Ramírez', 'Ruta 1 km 82, Carapeguá'],
-  ['Autoservicio Ramos', '80067452-3', 'Autoservicio Ramos S.R.L.', 'Av. San Roque 540, Carapeguá'],
-  ['Kiosco Lili', '5102834-1', 'Liliana Duarte', 'Calle Escuela San José 115, Carapeguá'],
-  ['Despensa Ña Elsa', '2765190-4', 'Elsa Benítez', 'Barrio Santa Rosa, Quiindy'],
-  ['Copetín El Paso', '3897452-6', 'María Giménez', 'Terminal de ómnibus, local 4, Carapeguá'],
-]).map(([nombre, ruc, razonSocial, direccion], i) => ({ id: 'c' + (i + 1), nombre, ruc, razonSocial, direccion, credito: 0 }));
+type ClienteP = Cliente & { telefono: string | null; vendedorId: number | null; activo: boolean; debe: number };
+const CLIENTES: ClienteP[] = ([
+  ['Despensa San Juan', '4521367-0', 'Juan Ramírez', 'Ruta 1 km 82, Carapeguá', '0981 552 310', 4, 0, 381000],
+  ['Autoservicio Ramos', '80067452-3', 'Autoservicio Ramos S.R.L.', 'Av. San Roque 540, Carapeguá', '0521 432 100', 5, 15000, 0],
+  ['Kiosco Lili', '5102834-1', 'Liliana Duarte', 'Calle Escuela San José 115, Carapeguá', null, 4, 0, 151000],
+  ['Despensa Ña Elsa', '2765190-4', 'Elsa Benítez', 'Barrio Santa Rosa, Quiindy', '0975 118 204', null, 0, 0],
+  ['Copetín El Paso', '3897452-6', 'María Giménez', 'Terminal de ómnibus, local 4, Carapeguá', null, 5, 0, 0],
+  ['Almacén Don Toto', '1984532-7', 'Antonio Ayala', 'Compañía Laurelty, Carapeguá', null, null, 0, 0, false],
+] as [string, string, string, string, string | null, number | null, number, number, boolean?][]).map(([nombre, ruc, razonSocial, direccion, telefono, vendedorId, credito, debe, activo], i) => ({
+  id: 'c' + (i + 1), nombre, ruc, razonSocial, direccion, telefono, vendedorId, credito, debe, activo: activo ?? true,
+}));
+const deCaja = ({ telefono: _t, vendedorId: _v, activo: _a, debe: _d, ...c }: ClienteP): Cliente => c;
 
 interface Venta { id: string; numero: string; total: number; efectivo: number; usado: number; clienteId: string | null; items: { p: Producto; u: number }[]; anulada?: boolean }
 interface Caja { numero: number; desde: string; inicial: number; ventas: Venta[]; retiros: Retiro[] }
 
 const SESION = 'cys-prueba-sesion';
 const espera = () => new Promise(r => setTimeout(r, 120));
-const publica = ({ clave: _c, bloqueada: _b, ...c }: (typeof CUENTAS)[number]): Cuenta => c;
-const yo = () => CUENTAS.find(x => x.id === Number(sessionStorage.getItem(SESION)) && !x.bloqueada);
+const publica = ({ id, nombre, usuario, rol, debeCambiarClave }: CuentaP): Cuenta => ({ id, nombre, usuario, rol, debeCambiarClave });
+const yo = () => CUENTAS.find(x => x.id === Number(sessionStorage.getItem(SESION)) && x.estado === 'activo');
 const hora = () => new Date().toLocaleString('es-PY', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 let caja: Caja | null = null;
@@ -97,10 +108,10 @@ function gastosFijos(dia: string) {
 }
 
 // ---- Empleados y sus pagos (comisiones, adelantos, sueldos) ----
-const EMPLEADOS: { id: number; nombre: string; rol: Rol; v?: number }[] = [
-  { id: 4, nombre: 'Marcos', rol: 'vendedor', v: 0 }, { id: 5, nombre: 'Sofía', rol: 'vendedor', v: 1 },
-  { id: 2, nombre: 'Ana', rol: 'cajero' }, { id: 6, nombre: 'Pedro', rol: 'cajero' }, { id: 3, nombre: 'Luis', rol: 'preparador' },
-];
+/** Empleados a los que se les paga (todos menos el administrador y los eliminados). v: índice en VENDEDORES de las ventas inventadas. */
+const empleadosPago = (): { id: number; nombre: string; rol: Rol; v?: number }[] => CUENTAS
+  .filter(c => c.rol !== 'administrador' && c.estado !== 'eliminado')
+  .map(c => ({ id: c.id, nombre: c.nombre, rol: c.rol, v: c.rol === 'vendedor' ? (c.id === 4 ? 0 : c.id === 5 ? 1 : -1) : undefined }));
 const NOMBRE_PAGO: Record<TipoPago, string> = {
   comision: 'Comisión', adelanto_comision: 'Adelanto de comisión', sueldo: 'Sueldo', adelanto_sueldo: 'Adelanto de sueldo', otro: 'Pago a empleado',
 };
@@ -116,7 +127,7 @@ function pagos(): Pago[] {
   const hoy = new Date(), ini = new Date(hoy.getFullYear(), hoy.getMonth() - 24, 1);
   for (const m = new Date(ini); m < new Date(hoy.getFullYear(), hoy.getMonth(), 1); m.setMonth(m.getMonth() + 1)) {
     const fin = new Date(m.getFullYear(), m.getMonth() + 1, 0), d5 = new Date(m.getFullYear(), m.getMonth() + 1, 5), d10 = new Date(m.getFullYear(), m.getMonth() + 1, 10);
-    for (const e of EMPLEADOS) {
+    for (const e of empleadosPago()) {
       if (e.v !== undefined && d5 <= hoy) {
         let t = 0;
         for (const x = new Date(m); x <= fin; x.setDate(x.getDate() + 1)) t += comisionDelDia(e.v, isoDe(x));
@@ -207,13 +218,83 @@ function enPreparacion(p: Ped | undefined, quien: number) {
   return p;
 }
 
+// ---- Gastos: los fijos de cada mes y lo pagado a empleados (cada pago es un gasto que no se toca) ----
+let GASTOS: Gasto[] | null = null;
+let idGasto = 1;
+function gastos(): Gasto[] {
+  if (GASTOS) return GASTOS;
+  GASTOS = [];
+  const hoy = new Date(), mesHoy = isoDe(hoy).slice(0, 7);
+  for (const x = new Date(hoy.getFullYear(), hoy.getMonth() - 24, 1); x <= hoy; x.setDate(x.getDate() + 1)) {
+    const dia = isoDe(x);
+    for (const [tipo, monto] of gastosFijos(dia)) {
+      if (tipo === 'Luz' && dia.startsWith(mesHoy)) continue;   // así aparece en "Falta cargar"
+      GASTOS.push({ id: idGasto++, tipo, detalle: tipo === 'Alquiler' ? 'Depósito' : null, monto, fecha: dia, todosLosMeses: tipo !== 'Combustible', dePago: false, yaDescontado: false, retiroId: null });
+    }
+  }
+  for (const p of pagos()) GASTOS.push(gastoDePago(p));
+  return GASTOS;
+}
+const gastoDePago = (p: Pago): Gasto => ({
+  id: idGasto++, tipo: NOMBRE_PAGO[p.tipo], detalle: CUENTAS.find(c => c.id === p.empleadoId)?.nombre ?? null, monto: p.monto, fecha: p.dia,
+  todosLosMeses: false, dePago: true, yaDescontado: p.tipo === 'comision' || p.tipo === 'adelanto_comision', retiroId: null,
+});
+const mesActual = () => isoDe(new Date()).slice(0, 8) + '01';
+/** Retiros de caja: los de la caja de esta sesión y dos de cajas anteriores. es_gasto: sin decir (no está en el mapa), sí o no. */
+const ES_GASTO = new Map<number, boolean>();
+const RETIROS_DE_PAGO = new Set<number>();
+function retiros(): RetiroARevisar[] {
+  const hoy = new Date(), dia = (n: number) => { const d = new Date(hoy); d.setDate(Math.max(1, hoy.getDate() - n)); return isoDe(d); };
+  return [
+    ...(caja ? caja.retiros.filter(r => !RETIROS_DE_PAGO.has(r.id)).map(r => ({ id: r.id, caja: r.cajaId, fecha: isoDe(hoy), motivo: r.motivo, monto: r.monto })) : []),
+    { id: 9001, caja: 76, fecha: dia(1), motivo: 'Combustible de la moto', monto: 80000 },
+    { id: 9002, caja: 75, fecha: dia(2), motivo: 'Bolsas y cinta para embalar', monto: 45000 },
+  ];
+}
+/** Lo que tiene pendiente un empleado: lo mismo que revisa app.cuidar_empleado. */
+function pendiente(c: CuentaP) {
+  const fac = c.rol === 'vendedor' ? CLIENTES.filter(x => x.vendedorId === c.id && x.debe > 0) : [];
+  return {
+    facturas: fac.length, deuda: fac.reduce((t, x) => t + x.debe, 0),
+    pedidos: c.rol === 'vendedor' ? PEDIDOS.filter(p => p.vendedor === c.nombre && ['enviado', 'preparando', 'preparado'].includes(p.estado)).length : 0,
+    caja: c.rol === 'cajero' && c.id === 2 && caja !== null,
+  };
+}
+const PERMISOS_DE: Record<Rol, Permiso[]> = { administrador: [], preparador: [], cajero: ['anular_factura', 'retirar_dinero', 'registrar_devolucion'], vendedor: ['crear_cliente', 'ver_comision'] };
+const claveProvisoria = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000);
+function laCuenta(id: number) { const c = CUENTAS.find(x => x.id === id); if (!c) throw new ErrorCys('EMPLEADO_NO_ENCONTRADO'); return c; }
+function miClave(clave: string) { if (admin().clave !== clave) throw new ErrorCys('TU_CLAVE_NO_ES_ESA'); }
+/** app.cuidar_empleado y app.cuidar_mi_cuenta. */
+function cuidarEmpleado(c: CuentaP, rol: Rol, estado: EstadoEmpleado) {
+  if (c.id === yo()?.id && (rol !== c.rol || estado !== c.estado)) throw new ErrorCys('NO_PODES_CAMBIAR_TU_PROPIA_CUENTA');
+  if (c.rol === 'administrador' && c.estado === 'activo' && (rol !== 'administrador' || estado !== 'activo')
+    && !CUENTAS.some(x => x.id !== c.id && x.rol === 'administrador' && x.estado === 'activo')) throw new ErrorCys('TIENE_QUE_QUEDAR_UN_ADMINISTRADOR');
+  if ((estado === 'eliminado' && c.estado !== 'eliminado') || rol !== c.rol) {
+    const p = pendiente(c);
+    if (p.caja) throw new ErrorCys('TIENE_LA_CAJA_ABIERTA');
+    if (p.facturas) throw new ErrorCys('TIENE_FACTURAS_POR_COBRAR');
+    if (p.pedidos) throw new ErrorCys('TIENE_PEDIDOS_SIN_FACTURAR');
+    if (CLIENTES.some(x => x.vendedorId === c.id && x.activo)) throw new ErrorCys('TIENE_CLIENTES_A_SU_NOMBRE');
+  }
+}
+function datosEmpleado(d: DatosEmpleado, id: number | null) {
+  const nombre = d.nombre.trim().replace(/\s+/g, ' '), usuario = d.usuario.trim().toLowerCase(), telefono = d.telefono.trim().slice(0, 20) || null;
+  if (nombre.length < 2 || nombre.length > 60) throw new ErrorCys('FALTA_EL_NOMBRE');
+  if (!/^[a-z0-9._-]{3,20}$/.test(usuario)) throw new ErrorCys('USUARIO_NO_VALIDO');
+  if (CUENTAS.some(x => x.id !== id && x.usuario === usuario)) throw new ErrorCys('USUARIO_REPETIDO');
+  if (CUENTAS.some(x => x.id !== id && x.estado !== 'eliminado' && x.nombre.toLowerCase() === nombre.toLowerCase())) throw new ErrorCys('NOMBRE_REPETIDO');
+  if (!PERMISOS_DE[d.rol]) throw new ErrorCys('ELEGI_EL_ROL');
+  return { nombre, usuario, telefono, rol: d.rol };
+}
+
 export const datosPrueba: Datos = {
   async sesion() { const c = yo(); return c ? publica(c) : null; },
   async entrar(usuario, clave) {
     await espera();
     const c = CUENTAS.find(x => x.usuario === usuario.trim().toLowerCase());
-    if (!c || c.clave !== clave) throw new ErrorCys('USUARIO_O_CLAVE');
-    if (c.bloqueada) throw new ErrorCys('CUENTA_BLOQUEADA');
+    if (!c || c.clave !== clave || c.estado === 'eliminado') throw new ErrorCys('USUARIO_O_CLAVE');
+    if (c.estado === 'bloqueado') throw new ErrorCys('CUENTA_BLOQUEADA');
+    c.ultimaVez = 'Hoy, ' + new Date().toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
     sessionStorage.setItem(SESION, String(c.id));
     return publica(c);
   },
@@ -244,13 +325,13 @@ export const datosPrueba: Datos = {
     return { numero: caja.numero, desde: caja.desde };
   },
   async productos() { return PRODUCTOS.filter(p => INV.get(p.id)?.activo !== false).map(p => ({ ...p, formas: [...p.formas] })); },
-  async clientes() { return CLIENTES.map(c => ({ ...c })); },
+  async clientes() { return CLIENTES.filter(c => c.activo).map(deCaja); },
   async crearCliente(nombre, ruc) {
     await espera();
     if (CLIENTES.some(c => c.ruc && c.ruc.split('-')[0] === ruc.split('-')[0])) throw new ErrorCys('RUC_REPETIDO');
-    const c: Cliente = { id: 'c' + (CLIENTES.length + 1), nombre, ruc, razonSocial: null, direccion: null, credito: 0 };
+    const c: ClienteP = { id: 'c' + (CLIENTES.length + 1), nombre, ruc, razonSocial: null, direccion: null, credito: 0, telefono: null, vendedorId: null, activo: true, debe: 0 };
     CLIENTES.push(c);
-    return { ...c };
+    return deCaja(c);
   },
   async venderEnCaja(v) {
     await espera();
@@ -334,7 +415,7 @@ export const datosPrueba: Datos = {
       if (p.preparadorId === c.id) return;
       // solo se toma el de otro si es el administrador o si esa persona ya no trabaja
       const otro = CUENTAS.find(x => x.id === p.preparadorId);
-      if (c.rol !== 'administrador' && otro && !otro.bloqueada) throw new ErrorCys('LO_PREPARA_OTRO', otro.nombre);
+      if (c.rol !== 'administrador' && otro && otro.estado === 'activo') throw new ErrorCys('LO_PREPARA_OTRO', otro.nombre);
     } else if (p.estado !== 'enviado') throw new ErrorCys('EL_PEDIDO_YA_NO_SE_PREPARA');
     p.estado = 'preparando'; p.preparadorId = c.id; p.preparador = c.nombre;
   },
@@ -503,13 +584,12 @@ export const datosPrueba: Datos = {
       por === 'mes' ? x.setMonth(x.getMonth() + 1) : x.setDate(x.getDate() + 1)) {
       filas.set(isoDe(x), { periodo: isoDe(x), facturas: 0, vendido: 0, costo: 0, bruta: 0, iva: 0, comision: 0, gastos: 0, neta: 0, comisionesPagadas: 0 });
     }
-    const porDia = new Map<string, Pago[]>();
-    for (const p of pagos()) porDia.set(p.dia, [...(porDia.get(p.dia) ?? []), p]);
+    const porDia = new Map<string, Gasto[]>();
+    for (const g of gastos()) porDia.set(g.fecha, [...(porDia.get(g.fecha) ?? []), g]);
     for (const x = new Date(d0); x <= d1; x.setDate(x.getDate() + 1)) {
       const dia = isoDe(x), f = filas.get(llave(dia))!, r = ventasDel(dia);
       f.facturas += r.facturas;
-      for (const [t, m] of gastosFijos(dia)) gasto(f, t, m, false);
-      for (const p of porDia.get(dia) ?? []) gasto(f, NOMBRE_PAGO[p.tipo], p.monto, p.tipo === 'comision' || p.tipo === 'adelanto_comision');
+      for (const g of porDia.get(dia) ?? []) gasto(f, g.tipo, g.monto, g.yaDescontado);
       for (const l of r.lineas) {
         const g = l.vendido - l.costo - l.iva - l.com;
         f.vendido += l.vendido; f.costo += l.costo; f.iva += l.iva; f.comision += l.com;
@@ -558,7 +638,7 @@ export const datosPrueba: Datos = {
     await espera();
     if (yo()?.rol !== 'administrador') return [];
     const hoy = new Date(), mes = isoDe(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
-    return EMPLEADOS.map(e => {
+    return empleadosPago().map(e => {
       let ganada = 0, ganadaMes = 0;
       if (e.v !== undefined) for (const x = new Date(hoy.getFullYear(), hoy.getMonth() - 24, 1); x <= hoy; x.setDate(x.getDate() + 1)) {
         const dia = isoDe(x), c = comisionDelDia(e.v, dia);
@@ -592,7 +672,7 @@ export const datosPrueba: Datos = {
     if (monto > 1000000000) throw new ErrorCys('MONTO_MUY_GRANDE');
     if (det.length > 120) throw new ErrorCys('DETALLE_MUY_LARGO');
     if (tipo === 'otro' && !det) throw new ErrorCys('FALTA_EL_DETALLE');
-    const e = EMPLEADOS.find(x => x.id === empleadoId);
+    const e = empleadosPago().find(x => x.id === empleadoId);
     if (!e) throw new ErrorCys('EMPLEADO_NO_ENCONTRADO');
     if ((tipo === 'comision' || tipo === 'adelanto_comision') && e.rol !== 'vendedor') throw new ErrorCys('SOLO_LOS_VENDEDORES_TIENEN_COMISION');
     if (tipo === 'comision') {
@@ -604,6 +684,7 @@ export const datosPrueba: Datos = {
       if (c === undefined) throw new ErrorCys('ESA_CAJA_NO_ESTA_ABIERTA');
       const hay = c ? efectivo(c) : CAJA_DEMO.efectivo;
       if (monto > hay) throw new ErrorCys('NO_HAY_SUFICIENTE_EFECTIVO');
+      if (c) RETIROS_DE_PAGO.add(idRetiro);
       if (c) c.retiros.push({ id: idRetiro++, cajaId: c.numero, monto, fecha: hora(), motivo: `${NOMBRE_PAGO[tipo]} a ${e.nombre}`, cajero: yo()!.nombre, entregadoA: e.nombre, negocio: NEGOCIO.nombre, ruc: NEGOCIO.ruc });
       else CAJA_DEMO.efectivo -= monto;
     }
@@ -611,7 +692,194 @@ export const datosPrueba: Datos = {
       id: idPago++, empleadoId, tipo, monto, detalle: det || null, cajaId, pagadoPor: yo()!.nombre,
       fecha: `${isoDe(ahora)}T${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`, dia: isoDe(ahora),
     };
+    const lista = gastos();          // primero se arma la lista, para no contar este pago dos veces
     pagos().push(p);
+    lista.push(gastoDePago(p));
     return p.id;
+  },
+
+  // ---- Gastos ----
+  async gastosDelMes(mes) {
+    await espera();
+    admin();
+    if (!/^\d{4}-\d{2}$/.test(mes)) throw new ErrorCys('FECHA_NO_VALIDA');
+    const del = (m: string) => gastos().filter(g => g.fecha.startsWith(m)).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id);
+    const [y, m] = mes.split('-').map(Number), antes = isoDe(new Date(y, m - 2, 1)).slice(0, 7), lista = del(mes);
+    const faltan = mes === mesActual().slice(0, 7)
+      ? del(antes).filter(g => g.todosLosMeses && !g.dePago && !lista.some(x => x.tipo === g.tipo && (x.detalle ?? '') === (g.detalle ?? ''))) : [];
+    let ganado = 0;
+    for (const x = new Date(y, m - 1, 1); x.getMonth() === m - 1 && x <= new Date(); x.setDate(x.getDate() + 1))
+      for (const l of ventasDel(isoDe(x)).lineas) ganado += l.vendido - l.costo - l.iva - l.com;
+    return {
+      mes, ganado, gastos: lista.map(g => ({ ...g })), faltan: faltan.map(g => ({ ...g })),
+      retiros: retiros().filter(r => r.fecha.startsWith(mes) && !ES_GASTO.has(r.id)),
+    };
+  },
+  async guardarGasto(g) {
+    await espera();
+    admin();
+    const tipo = g.tipo.trim().replace(/\s+/g, ' '), detalle = g.detalle.trim() || null, mes = mesActual();
+    if (!tipo || tipo.length > 40) throw new ErrorCys('EN_QUE_SE_GASTO');
+    if (!Number.isInteger(g.monto) || g.monto <= 0) throw new ErrorCys('ESCRIBI_EL_MONTO');
+    if (g.monto > 10000000000) throw new ErrorCys('MONTO_MUY_GRANDE');
+    if (detalle && detalle.length > 60) throw new ErrorCys('DETALLE_MUY_LARGO');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(g.fecha) || g.fecha > isoDe(new Date())) throw new ErrorCys('FECHA_NO_VALIDA');
+    if (g.fecha < mes) throw new ErrorCys('ESE_MES_YA_ESTA_CERRADO');
+    if (g.id !== null) {
+      const o = gastos().find(x => x.id === g.id);
+      if (!o) throw new ErrorCys('GASTO_NO_ENCONTRADO');
+      if (o.dePago) throw new ErrorCys('ES_UN_PAGO_A_EMPLEADO');
+      if (o.fecha < mes) throw new ErrorCys('ESE_MES_YA_ESTA_CERRADO');
+      Object.assign(o, { tipo, detalle, monto: g.monto, fecha: g.fecha, todosLosMeses: g.todosLosMeses });
+      return;
+    }
+    if (g.retiroId !== null) {
+      if (!retiros().some(r => r.id === g.retiroId) || ES_GASTO.has(g.retiroId)) throw new ErrorCys('RETIRO_NO_ENCONTRADO');
+      ES_GASTO.set(g.retiroId, true);
+    }
+    gastos().push({ id: idGasto++, tipo, detalle, monto: g.monto, fecha: g.fecha, todosLosMeses: g.todosLosMeses, dePago: false, yaDescontado: false, retiroId: g.retiroId });
+  },
+  async borrarGasto(id) {
+    await espera();
+    admin();
+    const o = gastos().find(x => x.id === id);
+    if (!o) throw new ErrorCys('GASTO_NO_ENCONTRADO');
+    if (o.dePago) throw new ErrorCys('ES_UN_PAGO_A_EMPLEADO');
+    if (o.fecha < mesActual()) throw new ErrorCys('ESE_MES_YA_ESTA_CERRADO');
+    GASTOS = gastos().filter(x => x !== o);
+  },
+  async retiroNoEsGasto(id) {
+    await espera();
+    admin();
+    if (!retiros().some(r => r.id === id)) throw new ErrorCys('RETIRO_NO_ENCONTRADO');
+    ES_GASTO.set(id, false);
+    GASTOS = gastos().filter(g => g.retiroId !== id);
+  },
+
+  // ---- Empleados ----
+  async empleados(): Promise<Empleado[]> {
+    await espera();
+    if (yo()?.rol !== 'administrador') return [];
+    const hoy = new Date(), mes = mesActual();
+    return CUENTAS.map(c => {
+      let vendio: number | null = null;
+      if (c.rol === 'vendedor') {
+        vendio = 0;
+        const v = c.id === 4 ? 0 : c.id === 5 ? 1 : -1;
+        for (const x = new Date(hoy.getFullYear(), hoy.getMonth(), 1); x <= hoy; x.setDate(x.getDate() + 1))
+          if (isoDe(x) >= mes) for (const l of ventasDel(isoDe(x)).lineas) if (l.v === v) vendio += l.vendido;
+      }
+      return {
+        id: c.id, nombre: c.nombre, usuario: c.usuario, telefono: c.telefono, rol: c.rol, estado: c.estado, claveProvisoria: c.debeCambiarClave,
+        ultimaVez: c.ultimaVez, vendioMes: vendio, quitados: [...c.quitados], clientes: CLIENTES.filter(x => x.vendedorId === c.id && x.activo).length,
+        pendiente: pendiente(c),
+      };
+    });
+  },
+  async crearEmpleado(d) {
+    await espera();
+    admin();
+    const x = datosEmpleado(d, null), clave = claveProvisoria();
+    CUENTAS.push({ id: Math.max(...CUENTAS.map(c => c.id)) + 1, ...x, estado: 'activo', debeCambiarClave: true, clave, quitados: [], ultimaVez: null });
+    return clave;
+  },
+  async editarEmpleado(id, d) {
+    await espera();
+    admin();
+    const c = laCuenta(id), x = datosEmpleado(d, id);
+    if (c.estado === 'eliminado') throw new ErrorCys('EMPLEADO_NO_ENCONTRADO');
+    cuidarEmpleado(c, x.rol, c.estado);
+    if (x.rol !== c.rol) c.quitados = [];
+    if (x.nombre !== c.nombre) PEDIDOS.forEach(p => { if (p.vendedor === c.nombre) p.vendedor = x.nombre; });
+    Object.assign(c, x);
+  },
+  async guardarPermisos(id, quitados) {
+    await espera();
+    admin();
+    const c = laCuenta(id);
+    if (quitados.some(k => !PERMISOS_DE[c.rol].includes(k))) throw new ErrorCys('PERMISO_NO_VALIDO');
+    c.quitados = [...new Set(quitados)];
+  },
+  async claveNueva(id, clave) {
+    await espera();
+    miClave(clave);
+    const c = laCuenta(id);
+    if (c.id === yo()!.id) throw new ErrorCys('NO_PODES_CAMBIAR_TU_PROPIA_CUENTA');
+    if (c.estado === 'eliminado') throw new ErrorCys('EMPLEADO_NO_ENCONTRADO');
+    c.clave = claveProvisoria(); c.debeCambiarClave = true;
+    return c.clave;
+  },
+  async cambiarMiClave(actual, nueva) {
+    await espera();
+    const c = yo();
+    if (!c) throw new ErrorCys('NO_AUTORIZADO');
+    if (c.clave !== actual) throw new ErrorCys('TU_CLAVE_NO_ES_ESA');
+    if (nueva.length < 8) throw new ErrorCys('CLAVE_CORTA');
+    c.clave = nueva; c.debeCambiarClave = false;
+  },
+  async bloquearEmpleado(id, bloqueado) {
+    await espera();
+    admin();
+    const c = laCuenta(id);
+    if (c.estado === 'eliminado') throw new ErrorCys('EMPLEADO_NO_ENCONTRADO');
+    const estado = bloqueado ? 'bloqueado' : 'activo';
+    cuidarEmpleado(c, c.rol, estado);
+    c.estado = estado;
+  },
+  async eliminarEmpleado(id, clave, pasarA) {
+    await espera();
+    miClave(clave);
+    const c = laCuenta(id);
+    if (c.estado === 'eliminado') throw new ErrorCys('EMPLEADO_NO_ENCONTRADO');
+    if (pasarA !== null && !CUENTAS.some(x => x.id === pasarA && x.id !== id && x.rol === 'vendedor' && x.estado === 'activo')) throw new ErrorCys('ELEGI_UN_VENDEDOR');
+    const antes = CLIENTES.filter(x => x.vendedorId === id).map(x => [x, x.vendedorId] as const);
+    CLIENTES.forEach(x => { if (x.vendedorId === id) x.vendedorId = pasarA; });     // app.pasar_clientes
+    try { cuidarEmpleado(c, c.rol, 'eliminado'); }
+    catch (e) { antes.forEach(([x, v]) => { x.vendedorId = v; }); throw e; }
+    c.estado = 'eliminado';
+  },
+  async restaurarEmpleado(id) {
+    await espera();
+    admin();
+    const c = laCuenta(id);
+    if (c.estado !== 'eliminado') throw new ErrorCys('EMPLEADO_NO_ENCONTRADO');
+    if (CUENTAS.some(x => x.id !== id && x.estado !== 'eliminado' && x.nombre.toLowerCase() === c.nombre.toLowerCase())) throw new ErrorCys('NOMBRE_REPETIDO');
+    c.estado = 'activo'; c.clave = claveProvisoria(); c.debeCambiarClave = true; c.quitados = [];
+    return c.clave;
+  },
+
+  // ---- Clientes ----
+  async clientesAdm(): Promise<ClienteAdm[]> {
+    await espera();
+    if (yo()?.rol !== 'administrador') return [];
+    return CLIENTES.map(c => ({
+      id: c.id, nombre: c.nombre, razonSocial: c.razonSocial, ruc: c.ruc, direccion: c.direccion, telefono: c.telefono,
+      vendedorId: c.vendedorId, vendedor: CUENTAS.find(x => x.id === c.vendedorId)?.nombre ?? null, activo: c.activo, credito: c.credito, debe: c.debe,
+      pedidosSinFacturar: PEDIDOS.filter(p => p.cliente === c.nombre && ['enviado', 'preparando', 'preparado'].includes(p.estado)).length,
+    })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  },
+  async guardarCliente(d) {
+    await espera();
+    admin();
+    const t = (x: string, n: number) => x.trim().replace(/\s+/g, ' ').slice(0, n) || null;
+    const nombre = t(d.nombre, 80), ruc = d.ruc.trim().replace(/\./g, '') || null;
+    if (!nombre) throw new ErrorCys('FALTA_EL_NOMBRE_DEL_LOCAL');
+    if (!ruc || !/^\d{5,8}(-\d)?$/.test(ruc)) throw new ErrorCys('RUC_NO_VALIDO');
+    const otro = CLIENTES.find(x => x.id !== d.id && x.ruc?.split('-')[0] === ruc.split('-')[0]);
+    if (otro) throw new ErrorCys('RUC_REPETIDO', otro.nombre);
+    if (d.vendedorId !== null && !CUENTAS.some(x => x.id === d.vendedorId && x.rol === 'vendedor' && x.estado === 'activo')) throw new ErrorCys('ELEGI_UN_VENDEDOR');
+    const datos = { nombre, ruc, razonSocial: t(d.razonSocial, 80), direccion: t(d.direccion, 80), telefono: t(d.telefono, 30), vendedorId: d.vendedorId };
+    if (d.id === null) { CLIENTES.push({ id: 'c' + (CLIENTES.length + 1), ...datos, credito: 0, activo: true, debe: 0 }); return; }
+    const c = CLIENTES.find(x => x.id === d.id);
+    if (!c) throw new ErrorCys('CLIENTE_NO_DISPONIBLE');
+    Object.assign(c, datos);
+  },
+  async activarCliente(id, activo) {
+    await espera();
+    admin();
+    const c = CLIENTES.find(x => x.id === id);
+    if (!c) throw new ErrorCys('CLIENTE_NO_DISPONIBLE');
+    if (activo && CLIENTES.some(x => x !== c && x.activo && x.ruc?.split('-')[0] === c.ruc?.split('-')[0])) throw new ErrorCys('RUC_REPETIDO');
+    c.activo = activo;
   },
 };

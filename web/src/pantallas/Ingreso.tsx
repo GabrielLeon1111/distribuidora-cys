@@ -52,7 +52,7 @@ function Escena() {
 
 const Ico = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: d }} />;
 
-export function Ingreso({ alEntrar }: { alEntrar: (c: Cuenta) => void }) {
+export function Ingreso({ alEntrar }: { alEntrar: (c: Cuenta, clave: string) => void }) {
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [ver, setVer] = useState(false);
@@ -64,7 +64,7 @@ export function Ingreso({ alEntrar }: { alEntrar: (c: Cuenta) => void }) {
     const usuario = String(f.get('usuario') ?? '').trim(), clave = String(f.get('clave') ?? '');
     if (!usuario || !clave) return setError('Escribí tu usuario y tu contraseña.');
     setEnviando(true);
-    try { alEntrar(await datos.entrar(usuario, clave)); }
+    try { alEntrar(await datos.entrar(usuario, clave), clave); }
     catch (x) { setError(mensaje(x)); setEnviando(false); }
   }
   const tecla = (e: KeyboardEvent<HTMLInputElement>) => setMayus(e.getModifierState('CapsLock'));

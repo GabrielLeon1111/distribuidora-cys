@@ -95,6 +95,36 @@ export interface Datos {
   negocio(): Promise<Negocio>;
   /** Datos del negocio (administrador): nombre, RUC, dirección y teléfono. Lo vacío queda null. */
   guardarNegocio(d: { nombre: string; ruc: string; direccion: string; telefono: string }): Promise<void>;
+
+  // ---- Gastos ----
+  /** mes = AAAA-MM. Los meses pasados se ven pero no se cambian (ESE_MES_YA_ESTA_CERRADO). */
+  gastosDelMes(mes: string): Promise<GastosDelMes>;
+  /** Con retiroId: el retiro fue un gasto (clasificar_retiro). Si no, insert o update en gastos. */
+  guardarGasto(g: GastoNuevo): Promise<void>;
+  borrarGasto(id: number): Promise<void>;
+  /** El retiro no fue un gasto (clasificar_retiro con false). */
+  retiroNoEsGasto(id: number): Promise<void>;
+
+  // ---- Empleados ----
+  empleados(): Promise<Empleado[]>;
+  /** Crea la cuenta (Edge Function "cuentas": la clave no la ve nadie más). Devuelve la contraseña provisoria. */
+  crearEmpleado(d: DatosEmpleado): Promise<string>;
+  editarEmpleado(id: number, d: DatosEmpleado): Promise<void>;
+  guardarPermisos(id: number, quitados: Permiso[]): Promise<void>;
+  /** Pide la contraseña del administrador. Devuelve la provisoria nueva y cierra las sesiones del empleado. */
+  claveNueva(id: number, miClave: string): Promise<string>;
+  cambiarMiClave(actual: string, nueva: string): Promise<void>;
+  bloquearEmpleado(id: number, bloqueado: boolean): Promise<void>;
+  /** pasarA: vendedor que se queda con sus clientes (null: todos los vendedores). */
+  eliminarEmpleado(id: number, miClave: string, pasarA: number | null): Promise<void>;
+  /** Vuelve a activo con una contraseña provisoria nueva. */
+  restaurarEmpleado(id: number): Promise<string>;
+
+  // ---- Clientes ----
+  /** Todos, también los eliminados (activo = false). */
+  clientesAdm(): Promise<ClienteAdm[]>;
+  guardarCliente(d: DatosCliente): Promise<void>;
+  activarCliente(id: string, activo: boolean): Promise<void>;
   contadores(rol: Rol): Promise<Contadores>;
 
   // ---- Caja (módulo 2) ----
@@ -229,6 +259,40 @@ export interface Informe {
   negocio: string; desde: string; hasta: string; por: Agrupar;
   filas: FilaInforme[]; vendedores: VentaVendedor[]; productos: VentaProducto[]; gastos: GastoTipo[];
 }
+
+// ---- Gastos (administrador) ----
+/** dePago: lo puso pagar_empleado y no se toca. yaDescontado: pago de comisión (no se vuelve a restar). */
+export interface Gasto {
+  id: number; tipo: string; detalle: string | null; monto: number; fecha: string;
+  todosLosMeses: boolean; dePago: boolean; yaDescontado: boolean; retiroId: number | null;
+}
+/** Retiro de caja que el administrador todavía no dijo si fue gasto (caja_retiros.es_gasto vacío). */
+export interface RetiroARevisar { id: number; caja: number; fecha: string; motivo: string; monto: number }
+/** ganado = ganancia de las ventas del mes (vendido − costo − IVA − comisión), antes de gastos.
+ *  faltan = gastos "todos los meses" del mes anterior que este mes todavía no se cargaron. */
+export interface GastosDelMes { mes: string; ganado: number; gastos: Gasto[]; faltan: Gasto[]; retiros: RetiroARevisar[] }
+export interface GastoNuevo { id: number | null; tipo: string; detalle: string; monto: number; fecha: string; todosLosMeses: boolean; retiroId: number | null }
+
+// ---- Empleados (administrador) ----
+export type EstadoEmpleado = 'activo' | 'bloqueado' | 'eliminado';
+export type Permiso = 'anular_factura' | 'retirar_dinero' | 'registrar_devolucion' | 'crear_cliente' | 'ver_comision';
+export interface Empleado {
+  id: number; nombre: string; usuario: string; telefono: string | null; rol: Rol; estado: EstadoEmpleado;
+  claveProvisoria: boolean;          // empleado_datos.debe_cambiar_clave
+  ultimaVez: string | null;          // última vez que entró
+  vendioMes: number | null;          // solo vendedores
+  quitados: Permiso[];               // permisos_quitados
+  clientes: number;                  // clientes activos a su nombre
+  pendiente: { facturas: number; deuda: number; pedidos: number; caja: boolean };
+}
+export interface DatosEmpleado { nombre: string; usuario: string; telefono: string; rol: Rol }
+
+// ---- Clientes (administrador) ----
+export interface ClienteAdm {
+  id: string; nombre: string; razonSocial: string | null; ruc: string | null; direccion: string | null; telefono: string | null;
+  vendedorId: number | null; vendedor: string | null; activo: boolean; credito: number; debe: number; pedidosSinFacturar: number;
+}
+export interface DatosCliente { id: string | null; nombre: string; razonSocial: string; ruc: string; direccion: string; telefono: string; vendedorId: number | null }
 
 /** Error con un código del servidor (STOCK_INSUFICIENTE...). La pantalla lo traduce. */
 export class ErrorCys extends Error {

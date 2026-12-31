@@ -252,6 +252,8 @@ html[data-tema=dark]{--bg:#151a23;--card:#1f2632;--sub:#293140;--ink:#eff2f8;--m
 .ing-gira{width:16px;height:16px;border:2px solid #ffffff55;border-top-color:#fff;border-radius:50%;animation:ing-g .7s linear infinite}
 @keyframes ing-g{to{transform:rotate(360deg)}}
 @media(max-width:900px){.ingreso{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.ing-marca{padding:20px 20px 8px;border-radius:0 0 24px 24px}.ing-marca>span{display:none}.ing-arte{width:min(100%,330px);margin:4px auto 10px}.ing-ico{scale:.68}.ing-lado{place-items:start center;padding:24px 20px 40px}}
+
+.ing-solo{grid-template-columns:minmax(0,1fr)}.ing-solo .ing-lado{place-items:center}
 @media(prefers-reduced-motion:reduce){.ing-gira{animation-duration:2s}.ing-ico{animation:none}}
 /* Comprobante de retiro: solo se ve al imprimir */
 #imprimir{display:none}

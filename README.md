@@ -18,6 +18,7 @@ Tiene tres partes:
 | Parte | Quién la usa | Con qué | Estado |
 |---|---|---|---|
 | `db/` | Servidor de las dos apps | Supabase (PostgreSQL) | Hecho, con correcciones en `05` |
+| `supabase/functions/` | Cuentas de empleados (lo que necesita la clave de servicio) | Edge Function (Deno) | Escrita, falta subirla |
 | `web/` | Cajero, preparador y administrador | React + TypeScript + Vite | Módulos 1, 2 y 3 hechos |
 | `app/` | Vendedor, con uso sin señal | Flutter (Android) | Falta |
 
@@ -209,14 +210,14 @@ La web usa solo la clave pública (anon). La clave `service_role` nunca va en `w
 | 3 | Preparar pedidos | Hecho, esperando visto bueno |
 | 4 | Facturar pedidos y recibir cobros | Falta |
 | 5 | Devoluciones e historial del cajero | Falta |
-| 6 | Administrador: resumen, cajas, inventario, gastos | Hechos: ventas y ganancias (Excel y PDF), comisiones y pagos, inventario. Falta el resto |
-| 7 | Administrador: empleados, clientes, datos y seguridad | Falta |
+| 6 | Administrador: resumen, cajas, inventario, gastos | Hechos: resumen con gráficos, ventas y ganancias (Excel y PDF), comisiones y pagos, inventario y gastos. Falta: cajas |
+| 7 | Administrador: empleados, clientes, datos y seguridad | Hechos: empleados, clientes y datos del negocio. Falta: seguridad |
 | 8 | App del vendedor (Flutter) | Falta |
 
 ## Pendiente
 
-- Capa de Supabase para la web y cuentas de usuario (alta y cambio de contraseña con una Edge
-  Function).
+- Capa de Supabase para la web. La Edge Function de cuentas (`supabase/functions/cuentas`: alta,
+  contraseña provisoria, restaurar y cambio de usuario) está escrita pero no subida.
 - Cierre remoto de sesiones (Equipos conectados), impresión de facturas, carga de datos reales y
   respaldos.
 - Por decidir con el cliente: quién entrega y cobra, si la comisión se gana al cobrar o al

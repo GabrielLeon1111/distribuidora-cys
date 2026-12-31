@@ -4,6 +4,7 @@ import { Marco } from './marco/Marco';
 import { INICIO, MODULO, PUEDE_VER, TITULOS } from './marco/menu';
 import { useVista } from './marco/usos';
 import { Ingreso } from './pantallas/Ingreso';
+import { CrearClave } from './pantallas/CrearClave';
 import { Pendiente, SinAcceso } from './pantallas/Pendiente';
 import { Caja } from './caja/Caja';
 import { Informe } from './informes/Informe';
@@ -11,27 +12,34 @@ import { Comisiones } from './pagos/Comisiones';
 import { Preparar } from './preparar/Preparar';
 import { Inventario } from './inventario/Inventario';
 import { Negocio } from './gestion/Negocio';
+import { Gastos } from './gestion/Gastos';
+import { Empleados } from './gestion/Empleados';
+import { Clientes } from './gestion/Clientes';
 
 export function App() {
   const [cuenta, setCuenta] = useState<Cuenta | null | undefined>(undefined);
+  const [provisoria, setProvisoria] = useState('');   // solo en memoria, para no volver a pedirla
   const [contadores, setContadores] = useState<Contadores | null>(null);
   const [caja, setCaja] = useState<{ abierta: number | null; proxima: number } | null>(null);
   const [pedida, irA] = useVista();
 
   useEffect(() => { datos.sesion().then(setCuenta, () => setCuenta(null)); }, []);
   useEffect(() => {
-    if (!cuenta) return;
+    if (!cuenta || cuenta.debeCambiarClave) return;
     datos.contadores(cuenta.rol).then(setContadores);
     if (cuenta.rol === 'cajero') Promise.all([datos.miCaja(), datos.proximaCaja()])
       .then(([c, p]) => setCaja({ abierta: c?.numero ?? null, proxima: p }));
   }, [cuenta]);
 
   if (cuenta === undefined) return null;
-  if (!cuenta) return <Ingreso alEntrar={setCuenta} />;
+  if (!cuenta) return <Ingreso alEntrar={(c, clave) => { setProvisoria(c.debeCambiarClave ? clave : ''); setCuenta(c); }} />;
+
+  const salir = async () => { await datos.salir(); location.hash = ''; setCuenta(null); setContadores(null); setCaja(null); setProvisoria(''); };
+  if (cuenta.debeCambiarClave) return <CrearClave cuenta={cuenta} provisoria={provisoria} salir={() => void salir()}
+    listo={() => { setProvisoria(''); datos.sesion().then(setCuenta); }} />;
 
   const inicio = INICIO[cuenta.rol];
   const vista = pedida && PUEDE_VER(cuenta.rol, pedida) ? pedida : inicio;
-  const salir = async () => { await datos.salir(); location.hash = ''; setCuenta(null); setContadores(null); setCaja(null); };
 
   const titulo = !vista ? 'Sin acceso' : vista === 'caja' && caja?.abierta ? TITULOS.pos : TITULOS[vista];
   const chip = cuenta.rol === 'cajero' && caja
@@ -46,6 +54,9 @@ export function App() {
         : vista === 'comi' ? <Comisiones />
         : vista === 'inv' ? <Inventario />
         : vista === 'nego' ? <Negocio />
+        : vista === 'gast' ? <Gastos />
+        : vista === 'emps' ? <Empleados cuenta={cuenta} />
+        : vista === 'clie' ? <Clientes />
         : vista ? <Pendiente modulo={MODULO[vista]} /> : <SinAcceso />}
     </Marco>
   );

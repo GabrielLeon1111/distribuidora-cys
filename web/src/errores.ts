@@ -8,6 +8,31 @@ const TEXTOS: Record<string, string | ((d?: string) => string)> = {
   CUENTA_BLOQUEADA: 'Tu cuenta está bloqueada. Hablá con el administrador.',
   SIN_CONEXION: 'No hay conexión. Probá de nuevo en un momento.',
   FALTA_EL_NOMBRE_DEL_NEGOCIO: 'Falta el nombre del negocio.',
+  // gastos
+  EN_QUE_SE_GASTO: 'Escribí en qué se gastó.',
+  ESE_MES_YA_ESTA_CERRADO: 'Ese mes ya está cerrado: lo de meses pasados no se carga, no se cambia ni se borra.',
+  ES_UN_PAGO_A_EMPLEADO: 'Es un pago a un empleado: no se cambia ni se borra.',
+  GASTO_NO_ENCONTRADO: 'Ese gasto ya no está. Puede que lo hayan borrado.',
+  RETIRO_NO_ENCONTRADO: 'Ese retiro ya está revisado.',
+  // empleados
+  USUARIO_NO_VALIDO: 'El usuario va sin espacios ni acentos, con 3 letras o más.',
+  USUARIO_REPETIDO: 'Ese usuario ya existe.',
+  NOMBRE_REPETIDO: 'Ya hay un empleado con ese nombre. Agregale el apellido.',
+  ELEGI_EL_ROL: 'Elegí el rol.',
+  TU_CLAVE_NO_ES_ESA: 'Tu contraseña no es esa.',
+  NO_SE_PUDO: 'No se pudo hacer. Probá de nuevo en un momento.',
+  CLAVE_CORTA: 'Usá 8 letras o números, o más.',
+  NO_PODES_CAMBIAR_TU_PROPIA_CUENTA: 'No podés bloquear, eliminar ni cambiarle el rol a tu propia cuenta.',
+  TIENE_QUE_QUEDAR_UN_ADMINISTRADOR: 'Tiene que quedar al menos un administrador.',
+  TIENE_LA_CAJA_ABIERTA: 'Tiene una caja abierta. Cerrala primero.',
+  TIENE_FACTURAS_POR_COBRAR: 'Tiene facturas por cobrar. Recibí esos cobros primero.',
+  TIENE_PEDIDOS_SIN_FACTURAR: 'Tiene pedidos sin facturar.',
+  TIENE_CLIENTES_A_SU_NOMBRE: 'Tiene clientes a su nombre. Pasalos primero a otro vendedor.',
+  PERMISO_NO_VALIDO: 'Ese permiso no es de su rol.',
+  ELEGI_UN_VENDEDOR: 'Elegí un vendedor activo.',
+  // clientes
+  FALTA_EL_NOMBRE_DEL_LOCAL: 'Falta el nombre del local.',
+  RUC_NO_VALIDO: 'El RUC o CI debe ser como 4521367-0 o 4521367.',
   NO_AUTORIZADO: 'No tenés permiso. Pedile al administrador que lo haga o que te habilite.',
   // caja
   PRIMERO_ABRI_LA_CAJA: 'Primero abrí la caja.',
@@ -25,7 +50,7 @@ const TEXTOS: Record<string, string | ((d?: string) => string)> = {
   PRODUCTO_NO_DISPONIBLE: 'Un artículo ya no está a la venta. Quitalo y volvé a cargarlo.',
   CLIENTE_NO_DISPONIBLE: 'Ese cliente ya no está disponible. Elegí otro.',
   NO_HAY_TIMBRADO_VIGENTE: 'No hay timbrado vigente para facturar. Avisale al administrador.',
-  RUC_REPETIDO: 'Ya hay un cliente con ese RUC o CI.',
+  RUC_REPETIDO: d => d ? `Ese RUC o CI ya está cargado: ${d}.` : 'Ya hay un cliente con ese RUC o CI.',
   ESA_FACTURA_NO_SE_PUEDE_ANULAR: 'Esa factura ya no se puede anular.',
   SOLO_SE_ANULA_CON_LA_MISMA_CAJA_ABIERTA: 'Solo se pueden anular las facturas emitidas en esta caja.',
   YA_TIENE_UNA_DEVOLUCION: 'Esa factura ya tiene una devolución: no se puede anular.',
@@ -72,7 +97,6 @@ const TEXTOS: Record<string, string | ((d?: string) => string)> = {
     ? `Se le deben ${gs(Number(d))}. Para darle más, usá «Adelantar».`
     : 'No se le debe comisión. Para darle dinero, usá «Adelantar».'),
   ESA_CAJA_NO_ESTA_ABIERTA: 'Esa caja ya se cerró. Elegí otra o pagá por fuera de la caja.',
-  ES_UN_PAGO_A_EMPLEADO: 'Es un pago a un empleado: no se cambia ni se borra.',
 };
 
 export const mensaje = (e: unknown) => {

@@ -19,8 +19,8 @@ Tiene tres partes:
 |---|---|---|---|
 | `db/` | Servidor de las dos apps | Supabase (PostgreSQL) | Hecho, con correcciones en `05` |
 | `supabase/functions/` | Cuentas de empleados (lo que necesita la clave de servicio) | Edge Function (Deno) | Escrita, falta subirla |
-| `web/` | Cajero, preparador y administrador | React + TypeScript + Vite | Módulos 1, 2 y 3 hechos |
-| `app/` | Vendedor, con uso sin señal | Flutter (Android) | Falta |
+| `web/` | Cajero, preparador y administrador | React + TypeScript + Vite | Módulos 1 a 7 hechos, con datos de prueba |
+| `app/` | Vendedor, con uso sin señal | Flutter (Android) | Hecha, con datos de prueba (ver `app/LEEME.md`) |
 
 ## Capturas
 
@@ -160,6 +160,7 @@ web/
   src/informes/          ventas y ganancias, con descarga en Excel y PDF
   src/pagos/             comisiones y pagos a empleados
   capturas/              capturas por módulo y comparaciones con el prototipo
+app/                     app del vendedor (Flutter, Android): ver app/LEEME.md
 docs/capturas/           capturas de este README
 CyS_Guia_de_pantallas.pdf  qué construir, pantalla por pantalla
 REVISION_BASE.md         revisión de la base con su veredicto
@@ -180,9 +181,9 @@ Compilar: `npm run build` (revisa los tipos y genera `web/dist`).
 
 ## Base de datos (Supabase)
 
-Los archivos de `db/` se cargan en orden (01 a 10). Del 01 al 09 ya están aplicados en el proyecto
-de Supabase de CyS; el 10 está probado en una base local y falta aplicarlo. Todo cambio nuevo va
-en un archivo nuevo (`11_...sql`); los anteriores no se editan.
+Los archivos de `db/` se cargan en orden (01 a 11). Del 01 al 09 ya están aplicados en el proyecto
+de Supabase de CyS; el 10 y el 11 están probados en una base local y falta aplicarlos. Todo cambio
+nuevo va en un archivo nuevo (`12_...sql`); los anteriores no se editan.
 
 La web usa solo la clave pública (anon). La clave `service_role` nunca va en `web/` ni en `app/`.
 
@@ -217,11 +218,11 @@ La web usa solo la clave pública (anon). La clave `service_role` nunca va en `w
 | 5 | Devoluciones e historial del cajero | Hecho |
 | 6 | Administrador: resumen, cajas, inventario, gastos | Hechos: resumen con gráficos, ventas y ganancias (Excel y PDF), comisiones y pagos, inventario, gastos y cierres de caja |
 | 7 | Administrador: empleados, clientes, datos y seguridad | Hecho: empleados, clientes, datos del negocio y seguridad (permisos, equipos, reglas y actividad) |
-| 8 | App del vendedor (Flutter) | Falta |
+| 8 | App del vendedor (Flutter) | Hecha: pedidos, clientes, historial y comisión; funciona sin señal y envía sola al volver |
 
 ## Pendiente
 
-- Capa de Supabase para la web. La Edge Function de cuentas (`supabase/functions/cuentas`: alta,
+- Capa de Supabase para la web y para la app (hoy las dos usan datos de prueba). La Edge Function de cuentas (`supabase/functions/cuentas`: alta,
   ingreso por usuario o correo, recuperar contraseña, contraseña provisoria, restaurar) está escrita
   pero no subida, y db/10 y db/11 no están aplicados.
 - Código al celular para el administrador (2FA), impresión de facturas, carga de datos reales y

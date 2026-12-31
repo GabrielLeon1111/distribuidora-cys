@@ -111,6 +111,18 @@ export interface Datos {
   /** Cierre ciego: no devuelve lo esperado ni la diferencia. */
   cerrarCaja(contado: number): Promise<void>;
 
+  // ---- Preparar pedidos (módulo 3, preparador) ----
+  /** Por preparar (enviado y preparando) y confirmados sin facturar. lista_pedidos + ver_pedido (db/04). */
+  pedidosParaPreparar(): Promise<PedidoPrep[]>;
+  /** empezar_pedido: queda a nombre de quien lo prepara. Si ya es suyo, no hace nada. */
+  empezarPedido(id: string): Promise<void>;
+  /** preparar_linea: lo que se juntó (null = sin revisar). motivo solo si falta. */
+  prepararLinea(itemId: string, cantidad: number | null, motivo: MotivoFalta | null): Promise<void>;
+  /** confirmar_pedido: queda preparado (pasa al cajero) o no cumplido. */
+  confirmarPedido(id: string): Promise<'preparado' | 'no_cumplido'>;
+  /** devolver_a_preparacion: vuelve a prepararse sin dueño, con lo ya marcado. */
+  devolverAPreparacion(id: string): Promise<void>;
+
   // ---- Informe de ventas y ganancias (administrador) ----
   /** informe_ventas + informe_gastos (db/06), ventas_por_vendedor y productos_mas_vendidos (db/04). Fechas AAAA-MM-DD. */
   informe(desde: string, hasta: string, por: Agrupar): Promise<Informe>;
@@ -122,6 +134,21 @@ export interface Datos {
   cajasAbiertas(): Promise<CajaParaPagar[]>;
   /** Paga y deja el gasto cargado. cajaId null: por fuera de la caja. Devuelve el número del pago. */
   pagarEmpleado(p: { empleadoId: number; tipo: TipoPago; monto: number; cajaId: number | null; detalle: string }): Promise<number>;
+}
+
+export type EstadoPedido = 'enviado' | 'preparando' | 'preparado' | 'facturado' | 'no_cumplido' | 'cancelado';
+export type MotivoFalta = 'no_hay' | 'no_llego' | 'danado' | 'otro';
+
+/** Línea del pedido (pedido_items). libre: stock − reservado del producto, ya sin lo que apartó esta línea. */
+export interface LineaPedido {
+  id: string; productoId: number; codigo: string; producto: string; foto: string | null;
+  forma: string | null; unidades: number; cantidad: number; precio: number; detalle: string | null;
+  preparada: number | null; motivo: MotivoFalta | null; libre: number;
+}
+
+export interface PedidoPrep {
+  id: string; numero: number; estado: EstadoPedido; cliente: string; vendedor: string;
+  preparadorId: number | null; preparador: string | null; hora: string; nota: string | null; items: LineaPedido[];
 }
 
 export type TipoPago = 'comision' | 'adelanto_comision' | 'sueldo' | 'adelanto_sueldo' | 'otro';

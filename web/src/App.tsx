@@ -8,6 +8,7 @@ import { Pendiente, SinAcceso } from './pantallas/Pendiente';
 import { Caja } from './caja/Caja';
 import { Informe } from './informes/Informe';
 import { Comisiones } from './pagos/Comisiones';
+import { Preparar } from './preparar/Preparar';
 
 export function App() {
   const [cuenta, setCuenta] = useState<Cuenta | null | undefined>(undefined);
@@ -38,6 +39,7 @@ export function App() {
   return (
     <Marco cuenta={cuenta} vista={vista} irA={irA} titulo={titulo} chip={chip} contadores={contadores} alSalir={salir}>
       {vista === 'caja' ? <Caja cuenta={cuenta} alCambiar={c => setCaja(x => ({ abierta: c?.numero ?? null, proxima: x?.proxima ?? 0 }))} />
+        : vista === 'prep' ? <Preparar cuenta={cuenta} alCambiar={() => datos.contadores(cuenta.rol).then(setContadores)} />
         : vista === 'resu' ? <Informe />
         : vista === 'comi' ? <Comisiones />
         : vista ? <Pendiente modulo={MODULO[vista]} /> : <SinAcceso />}

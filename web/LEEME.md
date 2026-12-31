@@ -22,6 +22,10 @@ Cuentas de prueba (contraseña `prueba`):
 - Módulo 2, caja (`src/caja/`): entrar con `ana`. Capturas en `capturas/modulo2/`, con el comprobante de retiro impreso en `comprobante-retiro.pdf`.
   Lo agregado al prototipo, con el visto bueno del cliente: en el retiro se escribe quién se lleva el dinero y se imprime un comprobante con las dos firmas.
   Se quitó el usuario de ejemplo de la ventana "Caja en pausa" y el texto "Prototipo con artículos..." de la apertura.
+- Módulo 3, preparar pedidos (`src/preparar/`): entrar con `luis`. Capturas en `capturas/modulo3/`.
+  Igual al prototipo. Cada marca se ve enseguida y se guarda sola (`empezar_pedido` la primera vez, después `preparar_linea`); si el servidor la rechaza, avisa y vuelve a cargar.
+  No deja preparar más de lo libre ("No alcanza el stock", "Falta stock de algunos"). Las líneas vienen ordenadas por nombre, como las devuelve `ver_pedido`.
+  "Volver a preparar" lo puede usar el preparador gracias a `db/07_volver_a_preparar.sql` (antes solo el cajero), también con pedidos no cumplidos.
 - Ventas y ganancias (`src/informes/`), en el Resumen del administrador: entrar con `admin`. Capturas en `capturas/informe/`.
   Pedido por el cliente, agregado al prototipo: además de Hoy, Ayer, Este mes y Mes pasado, se puede elegir un mes o un rango de fechas, ver por día o por mes, y descargar en Excel o PDF.
   El Excel lo arma `xlsx.ts` sin librerías (tres hojas: ventas y ganancias, por vendedor, productos). El PDF usa jsPDF, que se carga solo al descargar.

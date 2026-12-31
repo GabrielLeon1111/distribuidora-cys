@@ -5,6 +5,7 @@ import {
   ErrorCys, type CajaAbierta, type Cliente, type Contadores, type Cuenta, type Datos, type FacturaDeCaja,
   type Negocio, type Producto, type Retiro, type Rol, type Agrupar, type FilaInforme, type Informe,
   type ComisionEmpleado, type PagoEmpleado, type TipoPago, type CajaParaPagar,
+  type PedidoPrep, type LineaPedido, type MotivoFalta,
 } from './tipos';
 
 const CUENTAS: (Cuenta & { clave: string; bloqueada?: boolean })[] = [
@@ -130,6 +131,41 @@ function pagos(): Pago[] {
 /** Caja abierta para pagar cuando esta sesión no abrió ninguna. */
 const CAJA_DEMO = { id: 76, cajero: 'Ana', efectivo: 1250000 };
 
+// ---- Pedidos para preparar: los mismos del prototipo. Lo ya preparado está apartado (descontado de libre). ----
+type Ped = Omit<PedidoPrep, 'items'> & { items: Omit<LineaPedido, 'libre'>[] };
+let idLinea = 1;
+const PEDIDOS: Ped[] = ([
+  [1041, 0, 'Marcos', '08:20', 'enviado', null, [['A001', 6, null], ['A003', 30, null], ['B001', 12, null]]],
+  [1042, 1, 'Marcos', '08:55', 'preparando', 3, [['A003', 24, null], ['A004', 10, 10], ['A005', 24, null], ['L001', 6, null],
+    ['Z001', 2, null, 'docena', '6 del 35, 6 del 36, 12 del 38']]],
+  [1043, 2, 'Sofía', '09:10', 'enviado', null, [['B001', 24, null], ['B002', 24, null]]],
+  [1045, 4, 'Marcos', '10:05', 'preparado', 3, [['A003', 12, 8], ['A001', 3, 3]]],
+  [1046, 0, 'Sofía', '10:30', 'no_cumplido', 3, [['L002', 6, 0]]],
+] as [number, number, string, string, PedidoPrep['estado'], number | null, [string, number, number | null, string?, string?][]][])
+  .map(([numero, cl, vendedor, hora, estado, prep, l]) => ({
+    id: 'p' + numero, numero, estado, cliente: CLIENTES[cl].nombre, vendedor, hora, nota: null,
+    preparadorId: prep, preparador: prep ? CUENTAS.find(c => c.id === prep)!.nombre : null,
+    items: l.map(([cod, cantidad, preparada, fn, detalle]) => {
+      const p = PRODUCTOS.find(x => x.codigo === cod)!, f = fn ? p.formas.find(x => x.nombre === fn)! : null;
+      return {
+        id: 'i' + idLinea++, productoId: p.id, codigo: p.codigo, producto: p.nombre, foto: p.foto, forma: f?.nombre ?? null,
+        unidades: f?.unidades ?? 1, cantidad, precio: f?.precio ?? p.precio, detalle: detalle ?? null, preparada,
+        motivo: preparada !== null && preparada < cantidad ? 'no_hay' as MotivoFalta : null,
+      };
+    }).sort((a, b) => a.producto.localeCompare(b.producto) || a.unidades - b.unidades),
+  }));
+const MOTIVOS: MotivoFalta[] = ['no_hay', 'no_llego', 'danado', 'otro'];
+/** Rol que puede preparar (app.entrar('preparador','administrador')). */
+const preparador = () => { const c = yo(); if (!c || (c.rol !== 'preparador' && c.rol !== 'administrador')) throw new ErrorCys('NO_AUTORIZADO'); return c; };
+/** app.pedido_en_preparacion con la corrección de db/05. */
+function enPreparacion(p: Ped | undefined, quien: number) {
+  if (!p) throw new ErrorCys('PEDIDO_NO_ENCONTRADO');
+  if (p.estado !== 'preparando') throw new ErrorCys('EL_PEDIDO_NO_SE_ESTA_PREPARANDO');
+  if (p.preparadorId === null) throw new ErrorCys('PRIMERO_EMPEZA_EL_PEDIDO');
+  if (p.preparadorId !== quien) throw new ErrorCys('LO_PREPARA_OTRO', p.preparador ?? '');
+  return p;
+}
+
 export const datosPrueba: Datos = {
   async sesion() { const c = yo(); return c ? publica(c) : null; },
   async entrar(usuario, clave) {
@@ -147,7 +183,7 @@ export const datosPrueba: Datos = {
     if (!c || c.usuario !== usuario.trim().toLowerCase() || c.clave !== clave) throw new ErrorCys('USUARIO_O_CLAVE');
   },
   async negocio() { return { ...NEGOCIO }; },
-  async contadores(_rol: Rol): Promise<Contadores> { return { facturar: 2, cobrar: 4, preparar: 3, avisos: 7 }; },
+  async contadores(_rol: Rol): Promise<Contadores> { return { facturar: 2, cobrar: 4, preparar: PEDIDOS.filter(p => p.estado === 'enviado' || p.estado === 'preparando').length, avisos: 7 }; },
 
   async miCaja(): Promise<CajaAbierta | null> { return caja && { numero: caja.numero, desde: caja.desde }; },
   async proximaCaja() { return proxima; },
@@ -231,6 +267,57 @@ export const datosPrueba: Datos = {
     if (!(contado >= 0)) throw new ErrorCys('CONTA_EL_EFECTIVO');
     laCaja();
     caja = null;
+  },
+
+  // ---- Preparar pedidos ----
+  async pedidosParaPreparar() {
+    await espera();
+    preparador();
+    return PEDIDOS.filter(p => ['enviado', 'preparando', 'preparado', 'no_cumplido'].includes(p.estado)).map(p => ({
+      ...p, items: p.items.map(l => ({ ...l, libre: PRODUCTOS.find(x => x.id === l.productoId)!.libre })),
+    }));
+  },
+  async empezarPedido(id) {
+    await espera();
+    const c = preparador(), p = PEDIDOS.find(x => x.id === id);
+    if (!p) throw new ErrorCys('PEDIDO_NO_ENCONTRADO');
+    if (p.estado === 'preparando') {
+      if (p.preparadorId === c.id) return;
+      // solo se toma el de otro si es el administrador o si esa persona ya no trabaja
+      const otro = CUENTAS.find(x => x.id === p.preparadorId);
+      if (c.rol !== 'administrador' && otro && !otro.bloqueada) throw new ErrorCys('LO_PREPARA_OTRO', otro.nombre);
+    } else if (p.estado !== 'enviado') throw new ErrorCys('EL_PEDIDO_YA_NO_SE_PREPARA');
+    p.estado = 'preparando'; p.preparadorId = c.id; p.preparador = c.nombre;
+  },
+  async prepararLinea(itemId, cantidad, motivo) {
+    await espera();
+    const c = preparador(), p = PEDIDOS.find(x => x.items.some(l => l.id === itemId));
+    enPreparacion(p, c.id);
+    const l = p!.items.find(x => x.id === itemId)!, pr = PRODUCTOS.find(x => x.id === l.productoId)!;
+    if (cantidad !== null && (!Number.isInteger(cantidad) || cantidad < 0 || cantidad > l.cantidad)) throw new ErrorCys('CANTIDAD_NO_VALIDA');
+    if (motivo !== null && !MOTIVOS.includes(motivo)) throw new ErrorCys('CANTIDAD_NO_VALIDA');
+    const mas = ((cantidad ?? 0) - (l.preparada ?? 0)) * l.unidades;
+    if (mas > pr.libre) throw new ErrorCys('STOCK_INSUFICIENTE', String(Math.floor(pr.libre / l.unidades) + (l.preparada ?? 0)));
+    pr.libre -= mas;
+    l.preparada = cantidad;
+    l.motivo = cantidad !== null && cantidad < l.cantidad ? motivo : null;
+  },
+  async confirmarPedido(id) {
+    await espera();
+    const c = preparador(), p = enPreparacion(PEDIDOS.find(x => x.id === id), c.id);
+    if (p.items.some(l => l.preparada === null)) throw new ErrorCys('FALTAN_PRODUCTOS_POR_MARCAR');
+    if (p.items.some(l => l.preparada! < l.cantidad && !l.motivo)) throw new ErrorCys('FALTA_EL_MOTIVO');
+    p.estado = p.items.some(l => l.preparada! > 0) ? 'preparado' : 'no_cumplido';
+    return p.estado as 'preparado' | 'no_cumplido';
+  },
+  async devolverAPreparacion(id) {
+    await espera();
+    const c = yo();
+    if (!c || c.rol === 'vendedor') throw new ErrorCys('NO_AUTORIZADO');
+    const p = PEDIDOS.find(x => x.id === id);
+    // db/07: también el preparador, y también el no cumplido
+    if (!p || (p.estado !== 'preparado' && p.estado !== 'no_cumplido')) throw new ErrorCys('EL_PEDIDO_NO_ESTA_PARA_FACTURAR');
+    p.estado = 'preparando'; p.preparadorId = null; p.preparador = null;
   },
 
   async informe(desde: string, hasta: string, por: Agrupar): Promise<Informe> {

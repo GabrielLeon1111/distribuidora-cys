@@ -35,6 +35,10 @@ export function App() {
     if (cuenta.rol === 'cajero') Promise.all([datos.miCaja(), datos.proximaCaja()])
       .then(([c, p]) => setCaja({ abierta: c?.numero ?? null, proxima: p }));
   }, [cuenta]);
+  // los números del menú se vuelven a contar al cambiar de pantalla (lo que se hizo en la anterior ya cuenta)
+  useEffect(() => {
+    if (cuenta && !cuenta.debeCambiarClave) void datos.contadores(cuenta.rol).then(setContadores);
+  }, [pedida]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const f = () => setEnlace(datos.hayEnlace());
@@ -71,7 +75,7 @@ export function App() {
         : vista === 'dev' ? <Devoluciones />
         : vista === 'cajas' ? <Cajas />
         : vista === 'prep' ? <Preparar cuenta={cuenta} alCambiar={() => datos.contadores(cuenta.rol).then(setContadores)} />
-        : vista === 'resu' ? <Informe />
+        : vista === 'resu' ? <Informe irA={irA} />
         : vista === 'comi' ? <Comisiones />
         : vista === 'inv' ? <Inventario />
         : vista === 'nego' ? <Negocio />

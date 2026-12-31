@@ -3,7 +3,7 @@
 // Copia las reglas del servidor (db/03 y db/05) para que los avisos salgan igual.
 import {
   ErrorCys, type CajaAbierta, type Cliente, type Contadores, type Cuenta, type Datos, type FacturaDeCaja,
-  type Negocio, type Producto, type Retiro, type Rol, type Agrupar, type FilaInforme, type Informe, type CobrarMes,
+  type Negocio, type Producto, type Retiro, type Rol, type Agrupar, type FilaInforme, type Informe, type CobrarMes, type Aviso,
   type ComisionEmpleado, type PagoEmpleado, type TipoPago, type CajaParaPagar,
   type PedidoPrep, type LineaPedido, type MotivoFalta,
   type ProductoInv, type Movimiento, type Proveedor, type TipoMovimiento,
@@ -120,8 +120,9 @@ const NOMBRE_PAGO: Record<TipoPago, string> = {
 interface Pago extends PagoEmpleado { empleadoId: number; dia: string }
 let PAGOS: Pago[] | null = null;
 let idPago = 1;
-/** Comisión ganada por un vendedor por día, con las ventas inventadas. */
-const comisionDelDia = (v: number, dia: string) => ventasDel(dia).lineas.reduce((t, l) => t + (l.v === v ? l.com : 0), 0);
+/** Comisión que ganó cada vendedor entre dos días: se gana al cobrar (app.comision). */
+const comisionEntre = (vendedor: string, desde: string, hasta: string) => facturas()
+  .reduce((t, f) => t + (f.vendedor === vendedor && f.cobro && f.cobro.dia >= desde && f.cobro.dia <= hasta ? comisionF(f) : 0), 0);
 /** Lo de antes: cada mes pasado se pagó la comisión el día 5 del mes siguiente y los sueldos el día 10. */
 function pagos(): Pago[] {
   if (PAGOS) return PAGOS;
@@ -131,8 +132,7 @@ function pagos(): Pago[] {
     const fin = new Date(m.getFullYear(), m.getMonth() + 1, 0), d5 = new Date(m.getFullYear(), m.getMonth() + 1, 5), d10 = new Date(m.getFullYear(), m.getMonth() + 1, 10);
     for (const e of empleadosPago()) {
       if (e.v !== undefined && d5 <= hoy) {
-        let t = 0;
-        for (const x = new Date(m); x <= fin; x.setDate(x.getDate() + 1)) t += comisionDelDia(e.v, isoDe(x));
+        const t = comisionEntre(e.nombre, isoDe(m), isoDe(fin));
         if (t > 0) PAGOS.push({ id: idPago++, empleadoId: e.id, tipo: 'comision', monto: t, detalle: null, cajaId: null, pagadoPor: 'Administrador', fecha: isoDe(d5) + 'T09:00', dia: isoDe(d5) });
       }
       if (e.v === undefined && e.id !== 6 && d10 <= hoy) {
@@ -254,6 +254,42 @@ function retiros(): RetiroARevisar[] {
     { id: 9002, caja: 75, fecha: dia(2), motivo: 'Bolsas y cinta para embalar', monto: 45000 },
   ];
 }
+/** Gastos de todos los meses que el mes pasado se cargaron y este todavía no. */
+function gastosQueFaltan() {
+  const del = (m: string) => gastos().filter(g => g.fecha.startsWith(m)), d = new Date(), este = del(mesActual().slice(0, 7));
+  return del(isoDe(new Date(d.getFullYear(), d.getMonth() - 1, 1)).slice(0, 7))
+    .filter(g => g.todosLosMeses && !g.dePago && !este.some(x => x.tipo === g.tipo && (x.detalle ?? '') === (g.detalle ?? '')));
+}
+/** Para revisar: lo mismo que avis() del prototipo, con los datos de siempre. */
+function avisos(): Aviso[] {
+  if (yo()?.rol !== 'administrador') return [];
+  const A: Aviso[] = [], pl = (n: number, a: string, b: string) => (n === 1 ? `1 ${a}` : `${n} ${b}`), gs = (n: number) => n.toLocaleString('es-PY');
+  const atras = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return isoDe(d); };
+  const dd = (dia: string) => `${dia.slice(8)}/${dia.slice(5, 7)}`;
+  for (const c of cierres()) if (c.contado !== null && c.contado !== c.esperado && !c.revisada) {
+    const d = c.contado - c.esperado;
+    A.push({ ir: 'cajas', titulo: `${d < 0 ? 'Faltaron' : 'Sobraron'} ${gs(Math.abs(d))} Gs. en la caja`, detalle: `Caja N° ${c.numero} · ${c.cajero} · ${dd(c.dia)}`, grave: d < 0 });
+  }
+  const F = facturas(), viejas = F.filter(f => f.estado === 'por_cobrar' && f.dia < atras(7)).sort((a, b) => a.dia.localeCompare(b.dia));
+  if (viejas.length) {
+    const dias = Math.round((fechaDe(hoyIso()).getTime() - fechaDe(viejas[0].dia).getTime()) / 864e5);
+    A.push({ ir: 'his', titulo: `${pl(viejas.length, 'factura', 'facturas')} sin cobrar hace más de una semana`, detalle: `${gs(viejas.reduce((t, f) => t + pendienteF(f), 0))} Gs. · la más vieja, hace ${dias} días`, grave: true });
+  }
+  const anuladas = F.filter(f => f.estado === 'anulada' && f.dia >= atras(7));
+  if (anuladas.length) A.push({ ir: 'activ', titulo: `${pl(anuladas.length, 'factura anulada', 'facturas anuladas')} en los últimos 7 días`, detalle: `${gs(anuladas.reduce((t, f) => t + totalF(f), 0))} Gs.`, grave: false });
+  const inc = PEDIDOS.filter(p => ['preparado', 'facturado', 'no_cumplido'].includes(p.estado) && p.items.some(l => (l.preparada ?? 0) < l.cantidad));
+  if (inc.length) A.push({ ir: null, titulo: pl(inc.length, 'pedido salió incompleto', 'pedidos salieron incompletos'), detalle: 'Pedido N° ' + inc.map(p => p.numero).join(', '), grave: false });
+  const activos = PRODUCTOS.filter(p => INV.get(p.id)?.activo);
+  const pierde = activos.filter(p => { const c = INV.get(p.id)!.costo; return c > 0 && (p.precio < c || p.formas.some(f => f.precio < c * f.unidades)); });
+  if (pierde.length) A.push({ ir: 'inv', titulo: `${pl(pierde.length, 'producto se vende', 'productos se venden')} perdiendo dinero`, detalle: pierde.slice(0, 2).map(p => p.nombre).join(', '), grave: true });
+  const rep = activos.filter(p => p.libre <= INV.get(p.id)!.minimo);
+  if (rep.length) A.push({ ir: 'inv', titulo: `${pl(rep.length, 'producto', 'productos')} por reponer`, detalle: rep.slice(0, 2).map(p => p.nombre).join(', ') + (rep.length > 2 ? ' y más' : ''), grave: false });
+  const fj = gastosQueFaltan();
+  if (fj.length) A.push({ ir: 'gast', titulo: `${pl(fj.length, 'gasto fijo', 'gastos fijos')} sin cargar este mes`, detalle: fj.map(g => g.tipo).join(', '), grave: false });
+  const re = retiros().filter(r => r.fecha.startsWith(hoyIso().slice(0, 7)) && !ES_GASTO.has(r.id));
+  if (re.length) A.push({ ir: 'gast', titulo: `${pl(re.length, 'retiro', 'retiros')} de caja para revisar`, detalle: '¿Fue un gasto o no?', grave: false });
+  return A;
+}
 /** Lo que tiene pendiente un empleado: lo mismo que revisa app.cuidar_empleado. */
 function pendiente(c: CuentaP) {
   const fac = c.rol === 'vendedor' ? facturas().filter(f => f.vendedor === c.nombre && f.estado === 'por_cobrar') : [];
@@ -296,7 +332,8 @@ function datosEmpleado(d: DatosEmpleado, id: number | null) {
 
 // ---- Facturas: las inventadas de los dos últimos años (una por cada venta del día) y las que se hacen ahora ----
 const NOMBRE_METODO: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta_debito: 'Tarjeta de débito', tarjeta_credito: 'Tarjeta de crédito' };
-interface ItemF { id: string; p: Producto; forma: string | null; unidades: number; cantidad: number; precio: number; devuelto: number }
+/** costo: de cada cantidad (forma incluida), al facturar; pct: comisión del vendedor, en %. */
+interface ItemF { id: string; p: Producto; forma: string | null; unidades: number; cantidad: number; precio: number; devuelto: number; costo: number; pct: number }
 interface FacP {
   id: string; dia: string; hora: string; numero: string; clienteId: string | null; cliente: string; vendedor: string;   // vendedor 'Caja': venta en la caja
   pedido: number | null; pedidoId: string | null; caja: number | null; estado: FacturaHis['estado']; items: ItemF[];
@@ -311,6 +348,15 @@ const SIN_NOMBRE = 'Consumidor final (sin nombre)';
 const totalF = (f: FacP) => f.items.reduce((t, i) => t + i.cantidad * i.precio, 0);
 const netoF = (f: FacP) => f.items.reduce((t, i) => t + (i.cantidad - i.devuelto) * i.precio, 0);
 const pendienteF = (f: FacP) => (f.estado === 'por_cobrar' ? Math.max(0, netoF(f) - f.usado) : 0);
+/** Lo que deja cada línea que quedó vendida (sin lo devuelto; nada si se anuló). */
+const cuentasF = (f: FacP) => f.estado === 'anulada' ? [] : f.items.filter(i => i.cantidad > i.devuelto).map(i => {
+  const q = i.cantidad - i.devuelto, vendido = q * i.precio, costo = Math.round(q * i.costo);
+  const iva = i.p.iva ? Math.round((vendido - costo) / (i.p.iva === 10 ? 11 : 21)) : 0;
+  return { i, unidades: q * i.unidades, vendido, costo, iva, com: Math.round(vendido * i.pct / 100) };
+});
+const comisionF = (f: FacP) => cuentasF(f).reduce((t, x) => t + x.com, 0);
+/** Costo y comisión de lo que se factura ahora. */
+const costoYComision = (p: Producto, unidades: number, vendedor: boolean) => { const i = INV.get(p.id); return { costo: Math.round((i?.costo ?? 0) * unidades), pct: vendedor ? i?.comision ?? 0 : 0 }; };
 const deudaDe = (clienteId: string) => facturas().reduce((t, f) => t + (f.clienteId === clienteId ? pendienteF(f) : 0), 0);
 const hoyIso = () => isoDe(new Date());
 const tresMeses = () => { const d = new Date(); d.setMonth(d.getMonth() - 3); return isoDe(d); };
@@ -318,23 +364,28 @@ function facturas(): FacP[] {
   if (FACTURAS) return FACTURAS;
   const L: FacP[] = [], hoy = new Date(), a = azar(7);
   for (const d = new Date(hoy.getFullYear() - 2, hoy.getMonth(), hoy.getDate()); d <= hoy; d.setDate(d.getDate() + 1)) {
-    const dia = isoDe(d), r = ventasDel(dia), atras = Math.round((hoy.getTime() - d.getTime()) / 864e5);
+    const dia = isoDe(d), r = ventasDel(dia);
     for (let n = 0; n < r.facturas; n++) {
       const lineas = r.lineas.filter(l => l.f === n);
       if (!lineas.length) continue;
       const v = lineas[0].v, x = a();
       const propios = CLIENTES.filter(c => c.vendedorId === (v === 0 ? 4 : 5));
       const cl = v === 2 ? (a() < 0.4 ? null : CLIENTES[Math.floor(a() * CLIENTES.length)]) : (propios.length && a() < 0.7 ? propios[Math.floor(a() * propios.length)] : CLIENTES[Math.floor(a() * CLIENTES.length)]);
-      const estado: FacturaHis['estado'] = v === 2 && x < 0.008 ? 'anulada' : v !== 2 && x < 0.02 ? 'devuelta' : v !== 2 && atras <= 3 && x < 0.25 ? 'por_cobrar' : 'pagada';
+      // lo entregado se cobra a los días: 6 de cada 10 en 1 día, 3 en menos de una semana, 1 en hasta 3 semanas; lo que cae hoy o después sigue por cobrar
+      const y = a(), demora = y < 0.6 ? Math.floor(y / 0.6 * 2) : y < 0.9 ? 2 + Math.floor((y - 0.6) / 0.3 * 5) : 7 + Math.floor((y - 0.9) / 0.1 * 14);
+      const cd = new Date(d); cd.setDate(cd.getDate() + demora); if (cd.getDay() === 0) cd.setDate(cd.getDate() + 1);
+      const cobroDia = isoDe(cd);
+      const estado: FacturaHis['estado'] = v === 2 && x < 0.008 ? 'anulada' : v !== 2 && x < 0.02 ? 'devuelta' : v !== 2 && cobroDia >= hoyIso() ? 'por_cobrar' : 'pagada';
       const metodo = v === 2 ? ['Efectivo', 'Efectivo', 'Efectivo', 'Transferencia', 'Tarjeta de débito', 'Tarjeta de crédito'][Math.floor(a() * 6)] : a() < 0.7 ? 'Efectivo' : 'Transferencia';
-      const items = lineas.map(l => ({ id: 'f' + idItem++, p: PRODUCTOS[l.p], forma: null, unidades: 1, cantidad: l.q, precio: PRODUCTOS[l.p].precio, devuelto: estado === 'devuelta' ? l.q : 0 }));
+      const items = lineas.map(l => ({ id: 'f' + idItem++, p: PRODUCTOS[l.p], forma: null, unidades: 1, cantidad: l.q, precio: PRODUCTOS[l.p].precio, devuelto: estado === 'devuelta' ? l.q : 0,
+        costo: l.costo / l.q, pct: v === 2 ? 0 : 2 }));
       const f: FacP = {
         id: '', dia, hora: `${String(8 + Math.floor(n * 9 / r.facturas)).padStart(2, '0')}:${String(Math.floor(a() * 60)).padStart(2, '0')}`, numero: '',
         clienteId: cl?.id ?? null, cliente: cl?.nombre ?? SIN_NOMBRE, vendedor: v === 2 ? 'Caja' : VENDEDORES[v], pedido: null, pedidoId: null, caja: null,
         estado, items, usado: 0, pago: estado === 'pagada' || v === 2 ? metodo : null, cobro: null,
         motivo: estado === 'anulada' ? 'Cobro repetido' : null, devs: estado === 'devuelta' ? 1 : 0, devPaga: false,
       };
-      if (v !== 2 && estado === 'pagada') f.cobro = { caja: null, metodo, monto: netoF(f), dia };
+      if (v !== 2 && estado === 'pagada') f.cobro = { caja: null, metodo, monto: netoF(f), dia: cobroDia };
       L.push(f);
     }
   }
@@ -359,8 +410,8 @@ type CierreP = CierreCaja;
 let CIERRES: CierreP[] | null = null;
 let ABIERTA: CierreP | null = null;
 const ddmm = (dia: string, h: string) => `${dia.slice(8)}/${dia.slice(5, 7)}, ${h}`;
-function deLaCaja(del: FacP[], n: number) {
-  const ventas = del.filter(f => f.vendedor === 'Caja'), cobros = del.filter(f => f.cobro);
+function deLaCaja(F: FacP[], dia: string, n: number) {
+  const ventas = F.filter(f => f.dia === dia && f.vendedor === 'Caja'), cobros = F.filter(f => f.vendedor !== 'Caja' && f.cobro?.dia === dia && f.cobro.monto > 0);
   ventas.forEach(f => { f.caja = n; }); cobros.forEach(f => { f.cobro!.caja = n; });
   const vivas = ventas.filter(f => f.estado !== 'anulada'), por = (m: string) => vivas.filter(f => f.pago === m).reduce((t, f) => t + netoF(f), 0);
   return {
@@ -376,13 +427,13 @@ function cierres(): CierreP[] {
   for (let k = 1; k <= 60; k++) {
     const d = new Date(hoy); d.setDate(d.getDate() - k);
     if (d.getDay() === 0) continue;
-    const dia = isoDe(d), x = deLaCaja(F.filter(f => f.dia === dia), n);
+    const dia = isoDe(d), x = deLaCaja(F, dia, n);
     const retiros = a() < 0.3 ? [{ motivo: 'Pago a proveedor', monto: 200000 }] : [];
     const esperado = 100000 + x.ventas + x.cobros - retiros.reduce((t, r) => t + r.monto, 0), r = a();
     const contado = r < 0.85 ? esperado : r < 0.95 ? esperado - 5000 : esperado + 2000;
     L.push({ numero: n--, dia, cajero: 'Ana', desde: ddmm(dia, '07:30'), hasta: ddmm(dia, '17:40'), inicial: 100000, ...x, retiros, esperado, contado, revisada: k > 14 });
   }
-  const x = deLaCaja(F.filter(f => f.dia === isoDe(hoy)), CAJA_DEMO.id);
+  const x = deLaCaja(F, isoDe(hoy), CAJA_DEMO.id);
   ABIERTA = { numero: CAJA_DEMO.id, dia: isoDe(hoy), cajero: CAJA_DEMO.cajero, desde: ddmm(isoDe(hoy), '07:30'), hasta: null, inicial: 100000, ...x,
     retiros: [], esperado: 100000 + x.ventas + x.cobros, contado: null, revisada: false };
   CIERRES = L;
@@ -515,7 +566,8 @@ export const datosPrueba: Datos = {
     Object.assign(NEGOCIO, { nombre, ruc: t(d.ruc), direccion: t(d.direccion), telefono: t(d.telefono) });
     anota('seg', 'Datos del negocio cambiados', nombre);
   },
-  async contadores(_rol: Rol): Promise<Contadores> { return { facturar: PEDIDOS.filter(p => p.estado === 'preparado').length, cobrar: facturas().filter(f => f.pedido !== null && f.estado === 'por_cobrar').length, preparar: PEDIDOS.filter(p => p.estado === 'enviado' || p.estado === 'preparando').length, avisos: 7 }; },
+  async avisos() { await espera(); return avisos(); },
+  async contadores(_rol: Rol): Promise<Contadores> { return { facturar: PEDIDOS.filter(p => p.estado === 'preparado').length, cobrar: facturas().filter(f => f.pedido !== null && f.estado === 'por_cobrar').length, preparar: PEDIDOS.filter(p => p.estado === 'enviado' || p.estado === 'preparando').length, avisos: avisos().length }; },
 
   async miCaja(): Promise<CajaAbierta | null> { return caja && { numero: caja.numero, desde: caja.desde }; },
   async proximaCaja() { return proxima; },
@@ -566,7 +618,8 @@ export const datosPrueba: Datos = {
     facturas().push({ id: v.id, dia: isoDe(ahora), hora: ahora.toTimeString().slice(0, 5), numero, clienteId: cli?.id ?? null, cliente: cli?.nombre ?? SIN_NOMBRE,
       vendedor: 'Caja', pedido: null, pedidoId: null, caja: c.numero, estado: 'pagada', usado, cobro: null, motivo: null, devs: 0, devPaga: false,
       pago: c.ventas[c.ventas.length - 1].metodo ?? 'Efectivo',
-      items: lineas.map(l => ({ id: 'f' + idItem++, p: l.p, forma: l.f?.nombre ?? null, unidades: l.f?.unidades ?? 1, cantidad: l.q, precio: l.f?.precio ?? l.p.precio, devuelto: 0 })) });
+      items: lineas.map(l => ({ id: 'f' + idItem++, p: l.p, forma: l.f?.nombre ?? null, unidades: l.f?.unidades ?? 1, cantidad: l.q, precio: l.f?.precio ?? l.p.precio, devuelto: 0,
+        ...costoYComision(l.p, l.f?.unidades ?? 1, false) })) });
     return { facturaId: v.id, numero, total, creditoUsado: usado };
   },
   async retirarDinero(monto, motivo, entregadoA) {
@@ -805,8 +858,8 @@ export const datosPrueba: Datos = {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || !/^\d{4}-\d{2}-\d{2}$/.test(hasta) || !(largo >= 0)) throw new ErrorCys('FECHAS_MAL');
     if ((por === 'dia' && largo > 366) || largo > 3660) throw new ErrorCys('RANGO_MUY_LARGO');
     if (yo()?.rol !== 'administrador') return vacio;
-    const filas = new Map<string, FilaInforme>(), ven = new Map<number, { f: number; v: number; g: number; c: number }>();
-    const pro = new Map<number, { u: number; v: number; g: number }>(), gas = new Map<string, { n: number; m: number; d: boolean }>();
+    const filas = new Map<string, FilaInforme>(), ven = new Map<string, { f: number; v: number; g: number; c: number }>();
+    const pro = new Map<number, { n: string; u: number; v: number; g: number }>(), gas = new Map<string, { n: number; m: number; d: boolean }>();
     const llave = (t: string) => (por === 'mes' ? t.slice(0, 8) + '01' : t);
     const gasto = (f: FilaInforme, tipo: string, m: number, descontado: boolean) => {
       if (descontado) f.comisionesPagadas += m; else f.gastos += m;
@@ -820,27 +873,33 @@ export const datosPrueba: Datos = {
     const porDia = new Map<string, Gasto[]>();
     for (const g of gastos()) porDia.set(g.fecha, [...(porDia.get(g.fecha) ?? []), g]);
     for (const x = new Date(d0); x <= d1; x.setDate(x.getDate() + 1)) {
-      const dia = isoDe(x), f = filas.get(llave(dia))!, r = ventasDel(dia);
-      f.facturas += r.facturas;
+      const dia = isoDe(x), f = filas.get(llave(dia))!;
       for (const g of porDia.get(dia) ?? []) gasto(f, g.tipo, g.monto, g.yaDescontado);
-      for (const l of r.lineas) {
+    }
+    // lo vendido sale de las facturas: sin las anuladas ni lo devuelto
+    for (const fa of facturas()) {
+      if (fa.dia < desde || fa.dia > hasta) continue;
+      const C = cuentasF(fa);
+      if (!C.length) continue;
+      const f = filas.get(llave(fa.dia))!, k = fa.vendedor === 'Caja' ? 'Venta en caja' : fa.vendedor;
+      const e = ven.get(k) ?? { f: 0, v: 0, g: 0, c: 0 };
+      f.facturas++; e.f++; ven.set(k, e);
+      for (const l of C) {
         const g = l.vendido - l.costo - l.iva - l.com;
         f.vendido += l.vendido; f.costo += l.costo; f.iva += l.iva; f.comision += l.com;
-        const e = ven.get(l.v) ?? { f: 0, v: 0, g: 0, c: 0 }; e.v += l.vendido; e.g += g; e.c += l.com; ven.set(l.v, e);
-        const p = pro.get(l.p) ?? { u: 0, v: 0, g: 0 }; p.u += l.q; p.v += l.vendido; p.g += g; pro.set(l.p, p);
+        e.v += l.vendido; e.g += g; e.c += l.com;
+        const p = pro.get(l.i.p.id) ?? { n: l.i.p.nombre, u: 0, v: 0, g: 0 }; p.u += l.unidades; p.v += l.vendido; p.g += g; pro.set(l.i.p.id, p);
       }
-      // facturas por vendedor: una por cada vez que empieza otra venta del mismo vendedor
-      r.lineas.forEach((l, i) => { if (i === 0 || r.lineas[i - 1].v !== l.v) ven.get(l.v)!.f++; });
     }
     for (const f of filas.values()) { f.bruta = f.vendido - f.costo; f.neta = f.bruta - f.iva - f.comision - f.gastos; }
     const total = [...ven.values()].reduce((t, e) => t + e.v, 0);
     return {
       ...vacio, filas: [...filas.values()],
       vendedores: [...ven].sort((a, b) => b[1].v - a[1].v).map(([i, e]) => ({
-        vendedor: VENDEDORES[i], facturas: e.f, vendido: e.v, ganancia: e.g, comision: e.c, parte: total ? Math.round(1000 * e.v / total) / 10 : 0,
+        vendedor: i, facturas: e.f, vendido: e.v, ganancia: e.g, comision: e.c, parte: total ? Math.round(1000 * e.v / total) / 10 : 0,
       })),
-      productos: [...pro].filter(x => x[1].u > 0).sort((a, b) => b[1].v - a[1].v).slice(0, 100).map(([i, p], n) => ({
-        puesto: n + 1, producto: PRODUCTOS[i].nombre, unidades: p.u, vendido: p.v, ganancia: p.g,
+      productos: [...pro.values()].sort((a, b) => b.v - a.v).slice(0, 100).map((p, n) => ({
+        puesto: n + 1, producto: p.n, unidades: p.u, vendido: p.v, ganancia: p.g,
       })),
       gastos: [...gas].map(([k, g]) => ({ tipo: k.replace('|d', ''), cantidad: g.n, monto: g.m, yaDescontado: g.d }))
         .sort((a, b) => Number(a.yaDescontado) - Number(b.yaDescontado) || b.monto - a.monto),
@@ -850,18 +909,15 @@ export const datosPrueba: Datos = {
   async porCobrarPorMes(meses: number): Promise<CobrarMes[]> {
     await espera();
     if (yo()?.rol !== 'administrador') return [];
-    const hoy = new Date(), out: CobrarMes[] = [];
-    // datos de prueba: queda sin cobrar parte de lo que los vendedores vendieron en los últimos 25 días del mes
+    // como db/10: lo facturado antes del corte que al corte seguía sin pagar (lo de la caja se paga al momento)
+    const hoy = new Date(), out: CobrarMes[] = [], F = facturas().filter(f => f.estado !== 'anulada' && !(f.estado === 'devuelta' && !f.cobro));
     for (let k = Math.max(1, Math.min(meses, 36)) - 1; k >= 0; k--) {
-      const ini = new Date(hoy.getFullYear(), hoy.getMonth() - k, 1);
-      const fin = k === 0 ? hoy : new Date(hoy.getFullYear(), hoy.getMonth() - k + 1, 0);
-      let monto = 0;
-      for (let i = 0; i < 25; i++) {
-        const d = new Date(fin); d.setDate(d.getDate() - i);
-        for (const l of ventasDel(isoDe(d)).lineas) if (l.v !== 2) monto += l.vendido * (0.55 - i * 0.02);
-      }
-      monto = Math.round(monto / 100) * 100;
-      out.push({ mes: isoDe(ini), monto, facturas: Math.round(monto / 380000) });
+      const ini = new Date(hoy.getFullYear(), hoy.getMonth() - k, 1), corte = isoDe(new Date(hoy.getFullYear(), hoy.getMonth() - k + 1, 1));
+      const sin = F.filter(f => {
+        const pagada = f.vendedor === 'Caja' ? f.dia : f.cobro?.dia ?? null;
+        return f.dia < corte && (pagada === null || (k > 0 && pagada >= corte));
+      });
+      out.push({ mes: isoDe(ini), monto: sin.reduce((t, f) => t + totalF(f), 0), facturas: sin.length });
     }
     return out;
   },
@@ -870,17 +926,14 @@ export const datosPrueba: Datos = {
   async comisiones(): Promise<ComisionEmpleado[]> {
     await espera();
     if (yo()?.rol !== 'administrador') return [];
-    const hoy = new Date(), mes = isoDe(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
+    const hoy = hoyIso(), mes = hoy.slice(0, 8) + '01';
     return empleadosPago().map(e => {
-      let ganada = 0, ganadaMes = 0;
-      if (e.v !== undefined) for (const x = new Date(hoy.getFullYear(), hoy.getMonth() - 24, 1); x <= hoy; x.setDate(x.getDate() + 1)) {
-        const dia = isoDe(x), c = comisionDelDia(e.v, dia);
-        ganada += c; if (dia >= mes) ganadaMes += c;
-      }
+      const vende = e.v !== undefined, ganada = vende ? comisionEntre(e.nombre, '', hoy) : 0, ganadaMes = vende ? comisionEntre(e.nombre, mes, hoy) : 0;
+      const porCobrar = vende ? facturas().reduce((t, f) => t + (f.vendedor === e.nombre && f.estado === 'por_cobrar' ? comisionF(f) : 0), 0) : 0;
       const mios = pagos().filter(p => p.empleadoId === e.id);
       const pagado = mios.filter(p => p.tipo === 'comision' || p.tipo === 'adelanto_comision').reduce((t, p) => t + p.monto, 0);
       return {
-        id: e.id, nombre: e.nombre, rol: e.rol, ganada, ganadaMes, porCobrar: e.v === undefined ? 0 : Math.round(ganadaMes * 0.35),
+        id: e.id, nombre: e.nombre, rol: e.rol, ganada, ganadaMes, porCobrar,
         pagado, saldo: ganada - pagado, ultimoPago: mios.length ? mios[mios.length - 1].fecha : null,
       };
     });
@@ -937,12 +990,9 @@ export const datosPrueba: Datos = {
     admin();
     if (!/^\d{4}-\d{2}$/.test(mes)) throw new ErrorCys('FECHA_NO_VALIDA');
     const del = (m: string) => gastos().filter(g => g.fecha.startsWith(m)).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id);
-    const [y, m] = mes.split('-').map(Number), antes = isoDe(new Date(y, m - 2, 1)).slice(0, 7), lista = del(mes);
-    const faltan = mes === mesActual().slice(0, 7)
-      ? del(antes).filter(g => g.todosLosMeses && !g.dePago && !lista.some(x => x.tipo === g.tipo && (x.detalle ?? '') === (g.detalle ?? ''))) : [];
-    let ganado = 0;
-    for (const x = new Date(y, m - 1, 1); x.getMonth() === m - 1 && x <= new Date(); x.setDate(x.getDate() + 1))
-      for (const l of ventasDel(isoDe(x)).lineas) ganado += l.vendido - l.costo - l.iva - l.com;
+    const lista = del(mes);
+    const faltan = mes === mesActual().slice(0, 7) ? gastosQueFaltan() : [];
+    const ganado = facturas().filter(f => f.dia.startsWith(mes)).flatMap(cuentasF).reduce((t, l) => t + l.vendido - l.costo - l.iva - l.com, 0);
     return {
       mes, ganado, gastos: lista.map(g => ({ ...g })), faltan: faltan.map(g => ({ ...g })),
       retiros: retiros().filter(r => r.fecha.startsWith(mes) && !ES_GASTO.has(r.id)),
@@ -993,14 +1043,11 @@ export const datosPrueba: Datos = {
   async empleados(): Promise<Empleado[]> {
     await espera();
     if (yo()?.rol !== 'administrador') return [];
-    const hoy = new Date(), mes = mesActual();
+    const mes = mesActual();
     return CUENTAS.map(c => {
       let vendio: number | null = null;
       if (c.rol === 'vendedor') {
-        vendio = 0;
-        const v = c.id === 4 ? 0 : c.id === 5 ? 1 : -1;
-        for (const x = new Date(hoy.getFullYear(), hoy.getMonth(), 1); x <= hoy; x.setDate(x.getDate() + 1))
-          if (isoDe(x) >= mes) for (const l of ventasDel(isoDe(x)).lineas) if (l.v === v) vendio += l.vendido;
+        vendio = facturas().filter(f => f.vendedor === c.nombre && f.dia >= mes).flatMap(cuentasF).reduce((t, l) => t + l.vendido, 0);
       }
       return {
         id: c.id, nombre: c.nombre, usuario: c.usuario, telefono: c.telefono, correo: c.correo, rol: c.rol, estado: c.estado, claveProvisoria: c.debeCambiarClave,
@@ -1179,8 +1226,8 @@ export const datosPrueba: Datos = {
     const p = PEDIDOS.find(x => x.id === id);
     if (!p || p.estado !== 'preparado') throw new ErrorCys('EL_PEDIDO_NO_ESTA_PARA_FACTURAR');
     const cli = CLIENTES.find(c => c.nombre === p.cliente), numero = '001-001-' + String(correlativo++).padStart(7, '0');
-    const items = p.items.filter(l => (l.preparada ?? 0) > 0).map(l => ({ id: 'f' + idItem++, p: PRODUCTOS.find(x => x.id === l.productoId)!, forma: l.forma, unidades: l.unidades,
-      cantidad: l.preparada!, precio: l.precio, devuelto: 0 }));
+    const items = p.items.filter(l => (l.preparada ?? 0) > 0).map(l => { const pr = PRODUCTOS.find(x => x.id === l.productoId)!; return { id: 'f' + idItem++, p: pr, forma: l.forma, unidades: l.unidades,
+      cantidad: l.preparada!, precio: l.precio, devuelto: 0, ...costoYComision(pr, l.unidades, true) }; });
     items.forEach(i => { i.p.libre += i.cantidad * i.unidades; mover(i.p, 'venta', -i.cantidad * i.unidades, `Factura ${numero} · Pedido ${p.numero}`); });
     const total = items.reduce((t, i) => t + i.cantidad * i.precio, 0), usado = cli ? Math.min(cli.credito, total) : 0;
     if (cli) cli.credito -= usado;

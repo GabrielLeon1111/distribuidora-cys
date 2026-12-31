@@ -1,7 +1,8 @@
 // Ventas y ganancias del administrador: por día, por mes o entre dos fechas,
 // para ver en pantalla y descargar en Excel o PDF.
 import { useEffect, useState } from 'react';
-import { datos, type Agrupar, type Informe as InformeT } from '../datos';
+import { datos, type Agrupar, type Aviso, type Informe as InformeT } from '../datos';
+import type { Vista } from '../marco/menu';
 import { mensaje } from '../errores';
 import { gs } from '../caja/util';
 import { Meses, Vendedores } from './Graficos';
@@ -31,7 +32,25 @@ function fechas(modo: Modo, mes: string, desde: string, hasta: string): [string,
   }
 }
 
-export function Informe() {
+/** Para revisar: lo del prototipo (avis()); cada aviso lleva a donde se arregla. */
+function ParaRevisar({ irA }: { irA: (v: Vista) => void }) {
+  const [A, setA] = useState<Aviso[] | null>(null);
+  useEffect(() => { let vale = true; datos.avisos().then(a => { if (vale) setA(a); }, () => { if (vale) setA([]); }); return () => { vale = false; }; }, []);
+  if (!A) return null;
+  return (
+    <div className="card">
+      <h2 className="ta">Para revisar</h2>
+      <div className="hl" style={{ margin: '0 -8px' }}>
+        {A.length ? A.map((x, i) => {
+          const dentro = <><i className={`pt ${x.grave ? 'p4' : ''}`} /><span>{x.titulo}<small>{x.detalle}</small></span></>;
+          return x.ir ? <button key={i} className="hf av" onClick={() => irA(x.ir!)}>{dentro}</button> : <div key={i} className="hf">{dentro}</div>;
+        }) : <p className="mut" style={{ padding: 12 }}>Todo en orden.</p>}
+      </div>
+    </div>
+  );
+}
+
+export function Informe({ irA }: { irA: (v: Vista) => void }) {
   const [modo, setModo] = useState<Modo>('mes');
   const [mes, setMes] = useState(hoy().slice(0, 7));
   const [desde, setDesde] = useState(hoy().slice(0, 8) + '01');
@@ -64,6 +83,7 @@ export function Informe() {
   const t = inf && totales(inf), mesHoy = hoy().slice(0, 7), listo = !!inf && !cargando;
   return (
     <>
+      <ParaRevisar irA={irA} />
       <div className="card">
         <h2 className="ta">Ventas y ganancias</h2>
         <div className="fil">

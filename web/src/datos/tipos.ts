@@ -146,6 +146,8 @@ export interface Datos {
   guardarCliente(d: DatosCliente): Promise<void>;
   activarCliente(id: string, activo: boolean): Promise<void>;
   contadores(rol: Rol): Promise<Contadores>;
+  /** Lo que el administrador tiene para revisar (Resumen). */
+  avisos(): Promise<Aviso[]>;
 
   // ---- Caja (módulo 2) ----
   /** Caja abierta de la cuenta (cajero), o null. */
@@ -300,6 +302,8 @@ export interface VentaVendedor { vendedor: string; facturas: number; vendido: nu
 export interface VentaProducto { puesto: number; producto: string; unidades: number; vendido: number; ganancia: number }
 
 /** mes = AAAA-MM-01. monto = facturas por cobrar a fin de ese mes (el mes actual: hoy). */
+/** ir: pantalla donde se arregla; null si no hay una. grave: punto rojo. */
+export interface Aviso { ir: 'cajas' | 'his' | 'activ' | 'inv' | 'gast' | null; titulo: string; detalle: string; grave: boolean }
 export interface CobrarMes { mes: string; monto: number; facturas: number }
 
 export interface Informe {

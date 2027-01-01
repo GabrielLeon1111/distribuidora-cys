@@ -212,6 +212,19 @@ export interface Datos {
   /** lista_movimientos (db/04), del más nuevo al más viejo. despues: id del último que se vio. */
   movimientos(despues: number | null): Promise<{ filas: Movimiento[]; siguiente: number | null }>;
   proveedores(): Promise<Proveedor[]>;
+  // ---- Pedidos y proveedores (administrador) ----
+  /** lista_pedidos (db/04) entre dos fechas; estado '' todos. */
+  pedidosAdm(desde: string, hasta: string): Promise<PedidoAdm[]>;
+  /** ver_pedido (db/04). */
+  verPedidoAdm(id: string): Promise<PedidoAdmVer>;
+  /** cancelar_pedido (db/05): el administrador escribe el motivo; lo apartado vuelve a estar libre. */
+  cancelarPedidoAdm(id: string, motivo: string): Promise<void>;
+  /** proveedores con lo que se les compró (tabla proveedores y compras). */
+  proveedoresAdm(): Promise<ProveedorAdm[]>;
+  /** Compras de un proveedor, la última primero (compras + ver_compra). */
+  comprasDe(proveedorId: number): Promise<CompraProv[]>;
+  guardarProveedor(p: DatosProveedor): Promise<number>;
+  activarProveedor(id: number, activo: boolean): Promise<void>;
   /** registrar_compra (db/03). cantidad y costo son de la forma elegida (unidad, docena, caja). Fecha: hoy. */
   registrarCompra(c: { proveedorId: number; factura: string; items: { productoId: number; formaId: number | null; cantidad: number; costo: number }[] }): Promise<number>;
   /** mover_stock (db/03). ajuste: cantidad contada. averiado y devolucion_proveedor: lo que sale. Devuelve el stock que quedó. */
@@ -258,6 +271,10 @@ export interface Movimiento {
   costo: number; quedo: number; detalle: string | null; quien: string;
 }
 export interface Proveedor { id: number; nombre: string }
+/** Proveedor para el administrador. comprado: suma de sus compras; ultima: fecha de la última. */
+export interface ProveedorAdm { id: number; nombre: string; ruc: string | null; telefono: string | null; activo: boolean; compras: number; comprado: number; ultima: string | null }
+export interface DatosProveedor { id: number | null; nombre: string; ruc: string; telefono: string }
+export interface CompraProv { id: number; fecha: string; factura: string; total: number; items: { producto: string; cantidad: number; costo: number }[] }
 
 export type EstadoPedido = 'enviado' | 'preparando' | 'preparado' | 'facturado' | 'no_cumplido' | 'cancelado';
 export type MotivoFalta = 'no_hay' | 'no_llego' | 'danado' | 'otro';
@@ -272,6 +289,16 @@ export interface LineaPedido {
 export interface PedidoPrep {
   id: string; numero: number; estado: EstadoPedido; cliente: string; vendedor: string;
   preparadorId: number | null; preparador: string | null; hora: string; nota: string | null; items: LineaPedido[];
+}
+
+/** Pedido para el administrador (lista_pedidos). total: lo pedido; preparado: lo que salió (null si no se confirmó). */
+export interface PedidoAdm {
+  id: string; numero: number; estado: EstadoPedido; dia: string; hora: string; cliente: string; vendedor: string; preparador: string | null;
+  lineas: number; total: number; preparado: number | null; incompletas: number; factura: string | null;
+}
+export interface PedidoAdmVer extends PedidoAdm {
+  nota: string | null; motivo: string | null;
+  items: { producto: string; forma: string | null; unidades: number; cantidad: number; preparada: number | null; precio: number; detalle: string | null; falta: MotivoFalta | null }[];
 }
 
 export type TipoPago = 'comision' | 'adelanto_comision' | 'sueldo' | 'adelanto_sueldo' | 'otro';

@@ -17,6 +17,8 @@ import { Negocio } from './gestion/Negocio';
 import { Gastos } from './gestion/Gastos';
 import { Empleados } from './gestion/Empleados';
 import { Clientes } from './gestion/Clientes';
+import { Proveedores } from './gestion/Proveedores';
+import { Pedidos } from './pedidos/Pedidos';
 import { Historial } from './historial/Historial';
 import { Actividad, Equipos, Permisos, Reglas } from './seguridad/Seguridad';
 
@@ -82,6 +84,8 @@ export function App() {
         : vista === 'gast' ? <Gastos />
         : vista === 'emps' ? <Empleados cuenta={cuenta} />
         : vista === 'clie' ? <Clientes />
+        : vista === 'prov' ? <Proveedores />
+        : vista === 'peds' ? <Pedidos />
         : vista === 'his' ? <Historial cuenta={cuenta} />
         : vista === 'perm' ? <Permisos />
         : vista === 'equi' ? <Equipos />

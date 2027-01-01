@@ -5,8 +5,8 @@ import {
   ErrorCys, type CajaAbierta, type Cliente, type Contadores, type Cuenta, type Datos, type FacturaDeCaja,
   type Negocio, type Producto, type Retiro, type Rol, type Agrupar, type FilaInforme, type Informe, type CobrarMes, type Aviso,
   type ComisionEmpleado, type PagoEmpleado, type TipoPago, type CajaParaPagar,
-  type PedidoPrep, type LineaPedido, type MotivoFalta,
-  type ProductoInv, type Movimiento, type Proveedor, type TipoMovimiento,
+  type PedidoPrep, type LineaPedido, type MotivoFalta, type PedidoAdmVer,
+  type ProductoInv, type Movimiento, type TipoMovimiento,
   type Gasto, type RetiroARevisar, type Empleado, type FacturaHis, type Actividad, type CierreCaja, type PedidoFact, type FacturaCobro, type DocDevolucion, type GrupoActividad, type Sesion, type EstadoEmpleado, type Permiso, type DatosEmpleado, type ClienteAdm,
 } from './tipos';
 
@@ -146,7 +146,7 @@ function pagos(): Pago[] {
 const CAJA_DEMO = { id: 76, cajero: 'Ana', efectivo: 1250000 };
 
 // ---- Pedidos para preparar: los mismos del prototipo. Lo ya preparado está apartado (descontado de libre). ----
-type Ped = Omit<PedidoPrep, 'items'> & { items: Omit<LineaPedido, 'libre'>[] };
+type Ped = Omit<PedidoPrep, 'items'> & { items: Omit<LineaPedido, 'libre'>[]; motivoCancelado?: string };
 let idLinea = 1;
 const PEDIDOS: Ped[] = ([
   [1041, 0, 'Marcos', '08:20', 'enviado', null, [['A001', 6, null], ['A003', 30, null], ['B001', 12, null]]],
@@ -156,6 +156,7 @@ const PEDIDOS: Ped[] = ([
   [1044, 1, 'Sofía', '09:40', 'preparado', 3, [['B001', 12, 12], ['A002', 10, 10], ['L001', 4, 4]]],
   [1045, 4, 'Marcos', '10:05', 'preparado', 3, [['A003', 12, 8], ['A001', 3, 3]]],
   [1046, 0, 'Sofía', '10:30', 'no_cumplido', 3, [['L002', 6, 0]]],
+  [1047, 3, 'Marcos', '11:15', 'cancelado', null, [['A002', 10, null], ['A006', 6, null]]],
 ] as [number, number, string, string, PedidoPrep['estado'], number | null, [string, number, number | null, string?, string?][]][])
   .map(([numero, cl, vendedor, hora, estado, prep, l]) => ({
     id: 'p' + numero, numero, estado, cliente: CLIENTES[cl].nombre, vendedor, hora, nota: null,
@@ -169,6 +170,7 @@ const PEDIDOS: Ped[] = ([
       };
     }).sort((a, b) => a.producto.localeCompare(b.producto) || a.unidades - b.unidades),
   }));
+PEDIDOS.find(p => p.numero === 1047)!.motivoCancelado = 'El cliente pidió anularlo';
 // Lo ya preparado está apartado: se descuenta de lo libre (el stock no cambia).
 for (const p of PEDIDOS) if (p.estado === 'preparando' || p.estado === 'preparado')
   for (const l of p.items) if (l.preparada) PRODUCTOS.find(x => x.id === l.productoId)!.libre -= l.preparada * l.unidades;
@@ -182,14 +184,39 @@ const INV = new Map<number, { costo: number; ultimo: number; comision: number; m
   [PRODUCTOS.find(p => p.codigo === c)!.id, { costo, ultimo, comision, minimo, activo: true, compra: null }]));
 // Última compra de cada uno (días atrás), y un producto comprado hoy que todavía no tiene precio
 const diasAtras = (n: number, h = '09:30') => { const d = new Date(); d.setDate(d.getDate() - n); return `${isoDe(d)}T${h}`; };
-PRODUCTOS.forEach((p, i) => { INV.get(p.id)!.compra = p.codigo === 'A001' || p.codigo === 'A003' ? diasAtras(1, '15:15') : diasAtras(4 + i * 3); });
 PRODUCTOS.push({ id: 13, codigo: 'G001', barras: null, nombre: 'Galletita surtida · 400 g', marca: null, categoria: 'Golosinas', unidad: 'unidad', iva: 10, precio: 0, libre: 24, foto: null, formas: [] });
 INV.set(13, { costo: 9000, ultimo: 9000, comision: 0, minimo: 0, activo: false, sinPrecio: true, compra: diasAtras(0, '08:10') });
 const reservado = (id: number) => PEDIDOS.reduce((t, p) => t + (p.estado === 'preparando' || p.estado === 'preparado'
   ? p.items.reduce((x, l) => x + (l.productoId === id ? (l.preparada ?? 0) * l.unidades : 0), 0) : 0), 0);
 const stockDe = (id: number) => PRODUCTOS.find(p => p.id === id)!.libre + reservado(id);
-const PROVEEDORES: Proveedor[] = [{ id: 1, nombre: 'Mayorista Central' }, { id: 2, nombre: 'Bebidas del Sur' }, { id: 3, nombre: 'Distribuidora Limpia' }];
-const COMPRAS = new Set<string>(['1|001-002-0004410']);
+type ProvP = { id: number; nombre: string; ruc: string | null; telefono: string | null; activo: boolean };
+const PROVEEDORES: ProvP[] = [
+  { id: 1, nombre: 'Mayorista Central', ruc: '80012345-6', telefono: '021 555 120', activo: true },
+  { id: 2, nombre: 'Bebidas del Sur', ruc: '80098765-1', telefono: '0981 300 450', activo: true },
+  { id: 3, nombre: 'Distribuidora Limpia', ruc: '80045678-9', telefono: null, activo: true },
+  { id: 4, nombre: 'Calzados Luque', ruc: '3456789-2', telefono: '0971 220 330', activo: false },
+];
+let idProv = 5;
+/** Compras cargadas (compras + compra_items). cantidad en unidades; costo por unidad. */
+type CompraP = { id: number; proveedorId: number; factura: string; fecha: string; items: { p: number; cantidad: number; costo: number }[] };
+const COMPRAS: CompraP[] = [];
+{ // las de antes: cada proveedor, cada dos o tres semanas, lo de su rubro
+  const RUBRO: Record<number, string[]> = { 1: ['A001', 'A002', 'A003', 'A004', 'A005', 'A006'], 2: ['B001', 'B002'], 3: ['L001', 'L002', 'L003'], 4: ['Z001'] };
+  const a = azar(11), COSTO: Record<string, number> = { A001: 31000, A002: 6200, A003: 11600, A004: 10400, A005: 3700, A006: 4300, B001: 9800, B002: 2050, L001: 6300, L002: 12100, L003: 4600, Z001: 10500 };
+  let n = 4200;
+  for (const [pid, cods] of Object.entries(RUBRO)) {
+    for (let dias = +pid === 4 ? 200 : 170 - +pid * 3; dias > (+pid === 4 ? 90 : 3); dias -= 14 + Math.floor(a() * 8)) {
+      const d = new Date(); d.setDate(d.getDate() - dias); if (d.getDay() === 0) d.setDate(d.getDate() + 1);
+      const items = cods.filter(() => a() < 0.7).map(c => ({ p: PRODUCTOS.find(x => x.codigo === c)!.id, cantidad: 12 * (1 + Math.floor(a() * 4)), costo: Math.round(COSTO[c] * (0.96 + a() * 0.06) / 50) * 50 }));
+      if (items.length) COMPRAS.push({ id: COMPRAS.length + 1, proveedorId: +pid, factura: `001-00${pid}-000${n++}`, fecha: isoDe(d), items });
+    }
+  }
+  const d = new Date(); d.setDate(d.getDate() - 1);
+  COMPRAS.push({ id: COMPRAS.length + 1, proveedorId: 1, factura: '001-002-0004410', fecha: isoDe(d), items: [{ p: 1, cantidad: 20, costo: 31500 }, { p: 3, cantidad: 24, costo: 11800 }] });
+}
+// La última compra de cada producto es la de su proveedor (la de ayer, a las 15:15)
+for (const c of COMPRAS) for (const i of c.items) { const v = INV.get(i.p)!, f = c.factura === '001-002-0004410' ? `${c.fecha}T15:15` : `${c.fecha}T09:30`; if (!v.compra || f > v.compra) v.compra = f; }
+const totalC = (c: CompraP) => c.items.reduce((t, i) => t + Math.round(i.cantidad * i.costo), 0);
 let idMov = 1;
 const ayer = (h: string) => { const d = new Date(); d.setDate(d.getDate() - 1); return `${isoDe(d)}T${h}`; };
 const MOVS: Movimiento[] = ([
@@ -511,6 +538,32 @@ const ENLACES = new Map<string, number>();
 const RECUPERAR = '#recuperar=';
 const tokenDelEnlace = () => (location.hash.startsWith(RECUPERAR) ? location.hash.slice(RECUPERAR.length) : '');
 
+/** Los pedidos como los ve el administrador: los de hoy (PEDIDOS) y los de antes, que salen de sus facturas. */
+function todosLosPedidos(): PedidoAdmVer[] {
+  const F = facturas(), hoy = hoyIso();
+  const deHoy = PEDIDOS.map(p => {
+    const f = F.find(x => x.pedidoId === p.id && x.estado !== 'anulada') ?? null;
+    const conf = ['preparado', 'facturado', 'no_cumplido'].includes(p.estado);
+    return {
+      id: p.id, numero: p.numero, estado: p.estado, dia: f?.dia ?? hoy, hora: p.hora, cliente: p.cliente, vendedor: p.vendedor, preparador: p.preparador,
+      lineas: p.items.length, total: p.items.reduce((t, l) => t + l.cantidad * l.precio, 0),
+      preparado: conf ? p.items.reduce((t, l) => t + (l.preparada ?? 0) * l.precio, 0) : null,
+      incompletas: conf ? p.items.filter(l => (l.preparada ?? 0) < l.cantidad).length : 0, factura: f?.numero ?? null,
+      nota: p.nota, motivo: p.motivoCancelado ?? null,
+      items: p.items.map(l => ({ producto: l.producto, forma: l.forma, unidades: l.unidades, cantidad: l.cantidad, preparada: l.preparada, precio: l.precio, detalle: l.detalle, falta: l.motivo })),
+    };
+  });
+  const viejos = F.filter(f => f.pedido !== null && !f.pedidoId).map(f => {
+    const total = totalF(f);
+    return {
+      id: 'h' + f.pedido, numero: f.pedido!, estado: 'facturado' as const, dia: f.dia, hora: f.hora, cliente: f.cliente, vendedor: f.vendedor, preparador: 'Luis',
+      lineas: f.items.length, total, preparado: total, incompletas: 0, factura: f.numero, nota: null, motivo: null,
+      items: f.items.map(i => ({ producto: i.p.nombre, forma: i.forma, unidades: i.unidades, cantidad: i.cantidad, preparada: i.cantidad, precio: i.precio, detalle: null, falta: null })),
+    };
+  });
+  return [...deHoy, ...viejos].sort((a, b) => b.dia.localeCompare(a.dia) || b.numero - a.numero);
+}
+
 export const datosPrueba: Datos = {
   async sesion() { const c = yo(); return c ? publica(c) : null; },
   async entrar(usuario, clave) {
@@ -752,13 +805,84 @@ export const datosPrueba: Datos = {
     const l = MOVS.filter(m => despues === null || m.id < despues), n = 30;
     return { filas: l.slice(0, n).map(m => ({ ...m })), siguiente: l.length > n ? l[n - 1].id : null };
   },
-  async proveedores() { admin(); return PROVEEDORES.map(p => ({ ...p })); },
+  async proveedores() { admin(); return PROVEEDORES.filter(p => p.activo).map(p => ({ id: p.id, nombre: p.nombre })); },
+
+  // ---- Pedidos y proveedores (administrador) ----
+  async pedidosAdm(desde, hasta) {
+    await espera();
+    admin();
+    return todosLosPedidos().filter(p => p.dia >= desde && p.dia <= hasta).map(p => { const { items: _i, nota: _n, motivo: _m, ...r } = p; return r; });
+  },
+  async verPedidoAdm(id) {
+    await espera();
+    admin();
+    const p = todosLosPedidos().find(x => x.id === id);
+    if (!p) throw new ErrorCys('PEDIDO_NO_ENCONTRADO');
+    return p;
+  },
+  async cancelarPedidoAdm(id, motivo) {
+    await espera();
+    admin();
+    const p = PEDIDOS.find(x => x.id === id);
+    if (!p) throw new ErrorCys('PEDIDO_NO_ENCONTRADO');
+    if (p.estado === 'cancelado') return;
+    if (p.estado === 'facturado' || p.estado === 'no_cumplido') throw new ErrorCys('EL_PEDIDO_YA_NO_SE_CANCELA');
+    if (!motivo.trim()) throw new ErrorCys('FALTA_EL_MOTIVO');
+    if (p.estado === 'preparando' || p.estado === 'preparado')   // lo apartado vuelve a estar libre
+      p.items.forEach(l => { PRODUCTOS.find(x => x.id === l.productoId)!.libre += (l.preparada ?? 0) * l.unidades; });
+    p.estado = 'cancelado'; p.motivoCancelado = motivo.trim();
+    anota('fac', 'Pedido cancelado', `N° ${p.numero} · ${p.cliente} · ${motivo.trim()}`);
+  },
+  async proveedoresAdm() {
+    await espera();
+    admin();
+    return PROVEEDORES.map(p => {
+      const C = COMPRAS.filter(c => c.proveedorId === p.id);
+      return { ...p, compras: C.length, comprado: C.reduce((t, c) => t + totalC(c), 0), ultima: C.reduce<string | null>((u, c) => (u && u > c.fecha ? u : c.fecha), null) };
+    }).sort((a, b) => Number(b.activo) - Number(a.activo) || a.nombre.localeCompare(b.nombre));
+  },
+  async comprasDe(proveedorId) {
+    await espera();
+    admin();
+    return COMPRAS.filter(c => c.proveedorId === proveedorId).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id).map(c => ({
+      id: c.id, fecha: c.fecha, factura: c.factura, total: totalC(c),
+      items: c.items.map(i => ({ producto: PRODUCTOS.find(x => x.id === i.p)!.nombre, cantidad: i.cantidad, costo: Math.round(i.costo) })),
+    }));
+  },
+  async guardarProveedor(x) {
+    await espera();
+    admin();
+    const nombre = x.nombre.trim(), ruc = x.ruc.trim().replace(/\./g, ''), telefono = x.telefono.trim();
+    if (!nombre) throw new ErrorCys('FALTA_EL_NOMBRE');
+    if (ruc && !/^\d{5,8}(-\d)?$/.test(ruc)) throw new ErrorCys('RUC_NO_VALIDO');
+    const otro = ruc ? PROVEEDORES.find(p => p.ruc === ruc && p.id !== x.id) : undefined;
+    if (otro) throw new ErrorCys('RUC_REPETIDO', otro.nombre);
+    if (x.id === null) {
+      const p = { id: idProv++, nombre, ruc: ruc || null, telefono: telefono || null, activo: true };
+      PROVEEDORES.push(p);
+      anota('sto', 'Proveedor nuevo', nombre);
+      return p.id;
+    }
+    const p = PROVEEDORES.find(y => y.id === x.id);
+    if (!p) throw new ErrorCys('NO_ENCONTRADO');
+    Object.assign(p, { nombre, ruc: ruc || null, telefono: telefono || null });
+    anota('sto', 'Proveedor editado', nombre);
+    return p.id;
+  },
+  async activarProveedor(id, activo) {
+    await espera();
+    admin();
+    const p = PROVEEDORES.find(y => y.id === id);
+    if (!p) throw new ErrorCys('NO_ENCONTRADO');
+    p.activo = activo;
+    anota('sto', activo ? 'Proveedor restaurado' : 'Proveedor eliminado', p.nombre);
+  },
   async registrarCompra({ proveedorId, factura, items }) {
     await espera();
     admin();
     const f = factura.trim();
     if (!f) throw new ErrorCys('FALTA_EL_NUMERO_DE_FACTURA');
-    if (!PROVEEDORES.some(p => p.id === proveedorId)) throw new ErrorCys('ELEGI_EL_PROVEEDOR');
+    if (!PROVEEDORES.some(p => p.id === proveedorId && p.activo)) throw new ErrorCys('ELEGI_EL_PROVEEDOR');
     const l = items.map(x => {
       const p = PRODUCTOS.find(y => y.id === x.productoId), fo = x.formaId === null ? null : p?.formas.find(y => y.id === x.formaId);
       if (!p || fo === undefined || !Number.isInteger(x.cantidad) || x.cantidad < 1 || x.cantidad > 1000000 || !Number.isInteger(x.costo) || x.costo <= 0) throw new ErrorCys('REVISA_LOS_PRODUCTOS');
@@ -766,8 +890,8 @@ export const datosPrueba: Datos = {
       return { p, q: x.cantidad * u, c: Math.round(x.costo / u * 100) / 100 };
     });
     if (!l.length) throw new ErrorCys('REVISA_LOS_PRODUCTOS');
-    if (COMPRAS.has(proveedorId + '|' + f)) throw new ErrorCys('ESA_FACTURA_YA_ESTA_CARGADA');
-    COMPRAS.add(proveedorId + '|' + f);
+    if (COMPRAS.some(c => c.proveedorId === proveedorId && c.factura === f)) throw new ErrorCys('ESA_FACTURA_YA_ESTA_CARGADA');
+    COMPRAS.push({ id: COMPRAS.length + 1, proveedorId, factura: f, fecha: hoyIso(), items: l.map(x => ({ p: x.p.id, cantidad: x.q, costo: x.c })) });
     const prov = PROVEEDORES.find(p => p.id === proveedorId)!.nombre;
     for (const x of [...l].sort((a, b) => a.p.id - b.p.id)) {
       const i = INV.get(x.p.id)!, antes = stockDe(x.p.id);
@@ -776,7 +900,7 @@ export const datosPrueba: Datos = {
       i.compra = ahoraIso();
       mover(x.p, 'compra', x.q, `Factura ${f} · ${prov}`, x.c);
     }
-    return COMPRAS.size;
+    return COMPRAS.length;
   },
   async moverStock(productoId, tipo, cantidad, motivo) {
     await espera();

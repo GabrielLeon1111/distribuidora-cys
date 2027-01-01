@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { datos, type CierreCaja } from '../datos';
 import { mensaje } from '../errores';
-import { Dialogo } from '../marco/Dialogo';
+import { Modal } from '../marco/Modal';
 import { useAncho } from '../marco/usos';
 import { gs } from './util';
 import { atras, Eti, Fila, HOY, may, Nada, Tabla, type Tono } from '../gestion/comun';
@@ -61,9 +61,9 @@ export function Cajas() {
         </div>
       </div>
     )}
-    <Dialogo abierto={!!ver} alCerrar={() => setVer(null)} clave={String(ver?.numero)}>
+    <Modal abierto={!!ver} alCerrar={() => setVer(null)} clave={String(ver?.numero)}>
       {ver && <CajaV c={ver} cerrar={() => setVer(null)} revisar={async () => { await datos.revisarCaja(ver.numero); setVer(null); await cargar(); }} />}
-    </Dialogo>
+    </Modal>
   </>;
 }
 

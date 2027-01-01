@@ -263,11 +263,9 @@ class _PasosState extends State<Pasos> {
 }
 
 /// La hoja de un producto: forma (unidad, caja, docena…), cantidad y detalle.
-Future<void> hojaForma(BuildContext context, Producto p, int? formaId) => showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: C.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
+Future<void> hojaForma(BuildContext context, Producto p, int? formaId) => hoja<void>(
+      context,
+      conTeclado: true,
       builder: (_) => ChangeNotifierProvider.value(value: context.read<Vendedor>(), child: _Hoja(p, formaId)),
     );
 
@@ -312,7 +310,7 @@ class _HojaState extends State<_Hoja> {
     final p = widget.p, f = p.forma(_f), u = f?.unidades ?? 1, precio = f?.precio ?? p.precio, hay = p.libre ~/ u, nombreF = f?.nombre ?? p.unidad;
     final formas = [(null, p.unidad, p.precio), for (final x in p.formas) (x.id, '${x.nombre} de ${x.unidades}', x.precio)];
     return Padding(
-      padding: EdgeInsets.fromLTRB(18, 18, 18, 18 + MediaQuery.viewInsetsOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(18, 0, 18, 18 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(p.nombre, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
         Text('Hay ${p.libre} ${plu(p.unidad, p.libre)}', style: const TextStyle(color: C.mut, fontSize: 14)),

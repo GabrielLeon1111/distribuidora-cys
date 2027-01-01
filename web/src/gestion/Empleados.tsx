@@ -4,7 +4,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { datos, ErrorCys, type Cuenta, type Empleado, type Permiso, type Rol } from '../datos';
 import { mensaje } from '../errores';
-import { Dialogo } from '../marco/Dialogo';
+import { Modal } from '../marco/Modal';
 import { useAncho } from '../marco/usos';
 import { gs, norm } from '../caja/util';
 import { Eti, Fila, Nada, PideClave, Pie, Tabla, type Tono } from './comun';
@@ -71,7 +71,7 @@ export function Empleados({ cuenta }: { cuenta: Cuenta }) {
           : <div className="hl">{L.map(x => <Fila key={x.id} al={() => abrir(x)} t={x.nombre} m={ro(x)} v="" tg={estE(x)[0] === 'Activo' ? null : estE(x)} />)}</div>}
       </div>
 
-      <Dialogo abierto={!!dlg} alCerrar={cerrar} clave={dlg ? dlg.k + ('id' in dlg ? dlg.id ?? 'n' : '') : ''}>
+      <Modal abierto={!!dlg} alCerrar={cerrar} clave={dlg ? dlg.k + ('id' in dlg ? dlg.id ?? 'n' : '') : ''}>
         {dlg?.k === 'aviso' && <><h2>{dlg.t}</h2><p>{dlg.x}</p><div className="pie"><button className="b p" data-af="" onClick={cerrar}>Entendido</button></div></>}
         {dlg?.k === 'provisoria' && <>
           <h2>Contraseña provisoria de {dlg.nombre}</h2>
@@ -110,7 +110,7 @@ export function Empleados({ cuenta }: { cuenta: Cuenta }) {
           return <Confirmar titulo={`¿Restaurar a ${x.nombre}?`} texto="Vuelve a poder entrar con una contraseña nueva." boton="Restaurar" clase="p" cerrar={cerrar}
             hacer={() => datos.restaurarEmpleado(x.id)} listo={c => void listo({ k: 'provisoria', nombre: x.nombre, usuario: x.usuario, clave: String(c) })} />;
         })()}
-      </Dialogo>
+      </Modal>
     </>
   );
 }

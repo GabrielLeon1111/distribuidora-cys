@@ -632,7 +632,7 @@ export const datosPrueba: Datos = {
     anota('seg', 'Datos del negocio cambiados', nombre);
   },
   async avisos() { await espera(); return avisos(); },
-  async contadores(_rol: Rol): Promise<Contadores> { return { facturar: PEDIDOS.filter(p => p.estado === 'preparado').length, cobrar: facturas().filter(f => f.pedido !== null && f.estado === 'por_cobrar').length, preparar: PEDIDOS.filter(p => p.estado === 'enviado' || p.estado === 'preparando').length, avisos: avisos().length }; },
+  async contadores(_rol: Rol): Promise<Contadores> { return { facturar: PEDIDOS.filter(p => p.estado === 'preparado').length, cobrar: facturas().filter(f => f.pedido !== null && f.estado === 'por_cobrar').length, preparar: PEDIDOS.filter(p => p.estado === 'enviado' || p.estado === 'preparando').length, nuevos: PEDIDOS.filter(p => p.estado === 'enviado').length, avisos: avisos().length }; },
 
   async miCaja(): Promise<CajaAbierta | null> { return caja && { numero: caja.numero, desde: caja.desde }; },
   async proximaCaja() { return proxima; },

@@ -20,7 +20,7 @@ export const MENU: Record<Rol, Opcion[]> = {
   preparador: [{ k: 'prep', n: 'Preparar pedidos', c: 'preparar' }],
   administrador: [
     { k: 'resu', n: 'Resumen', c: 'avisos' },
-    { k: 'peds', n: 'Pedidos' },
+    { k: 'peds', n: 'Pedidos', c: 'nuevos' },
     { k: 'cajas', n: 'Cajas' },
     { k: 'inv', n: 'Inventario' },
     { k: 'his', n: 'Historial' },

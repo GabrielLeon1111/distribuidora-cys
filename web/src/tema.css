@@ -336,3 +336,22 @@ button.rv-it{cursor:pointer;transition:border-color .15s,transform .15s,box-shad
 .ing-otro{text-align:center;margin:12px 0 0;color:var(--mu2)}.ing-otro .lk3{display:inline;min-height:40px;font-size:14.5px;padding:0 4px}
 .ing-bien{display:flex;align-items:center;gap:8px;margin:0 0 10px;color:var(--pos);font-weight:600}.ing-bien svg,.ing-ok svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.ing-bien svg{background:color-mix(in srgb,var(--pos) 15%,var(--card));border-radius:50%;padding:4px;width:26px;height:26px}
 .ing-ok{display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:color-mix(in srgb,var(--pos) 15%,var(--card));color:var(--pos);margin-bottom:14px}.ing-ok svg{width:28px;height:28px}
+
+/* ---- Modal: entra con un leve zoom; el fondo no se mueve mientras está abierta ---- */
+html.con-modal,html.con-modal body{overflow:hidden}
+dialog.modal[open]{animation:modal-entra .18s ease-out}
+dialog.modal[open]::backdrop{animation:modal-fondo .18s ease-out}
+@keyframes modal-entra{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes modal-fondo{from{opacity:0}to{opacity:1}}
+@media(max-width:620px){dialog.modal{margin:auto auto 0;width:100vw;max-width:100vw;border-radius:16px 16px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+  dialog.modal[open]{animation:modal-sube .22s ease-out}}
+@keyframes modal-sube{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+
+/* ---- Badge: número de lo que espera ---- */
+.badge{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 6px;border-radius:999px;background:#dc2626;color:#fff;
+  font:700 11px/1 'IBM Plex Sans',system-ui,sans-serif;font-style:normal;font-variant-numeric:tabular-nums;margin-left:auto;box-shadow:0 0 0 2px var(--pan)}
+.badge.late{animation:badge-late .9s ease-out}
+@keyframes badge-late{0%{transform:scale(1)}25%{transform:scale(1.35)}50%{transform:scale(.95)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){dialog.modal[open],dialog.modal[open]::backdrop,.badge.late{animation:none}}
+.b .badge,.fil .badge{margin-left:6px;box-shadow:none}
+#nav button.on .badge,#nav button .badge{background:#dc2626;color:#fff;border:0}

@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { datos, type ClienteAdm, type Empleado } from '../datos';
 import { mensaje } from '../errores';
-import { Dialogo } from '../marco/Dialogo';
+import { Modal } from '../marco/Modal';
 import { useAncho } from '../marco/usos';
 import { gs, norm } from '../caja/util';
 import { Fila, Nada, Tabla } from './comun';
@@ -55,11 +55,11 @@ export function Clientes() {
               m={`${c.ruc || 'Sin RUC'} · ${c.vendedor || 'Todos'}`} v={c.debe ? 'Debe ' + gs(c.debe) : ''} />)}</div>}
       </div>
 
-      <Dialogo abierto={!!dlg} alCerrar={cerrar} clave={dlg ? dlg.k + (dlg.id ?? 'n') : ''}>
+      <Modal abierto={!!dlg} alCerrar={cerrar} clave={dlg ? dlg.k + (dlg.id ?? 'n') : ''}>
         {dlg?.k === 'form' && <ClienteForm c={dlg.id === null ? null : cl(dlg.id)} vend={vend} cerrar={cerrar} listo={() => void listo()}
           eliminar={() => setDlg({ k: 'eliminar', id: dlg.id! })} />}
         {dlg?.k === 'eliminar' && <Eliminar c={cl(dlg.id)} cerrar={cerrar} listo={() => void listo()} />}
-      </Dialogo>
+      </Modal>
     </>
   );
 }

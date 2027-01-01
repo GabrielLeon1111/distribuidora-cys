@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { datos } from '../datos';
 import { mensaje } from '../errores';
-import { Dialogo } from '../marco/Dialogo';
+import { Modal } from '../marco/Modal';
 
 type Campos = { nombre: string; ruc: string; direccion: string; telefono: string };
 const CAMPOS: [keyof Campos, string, string][] = [['nombre', 'Nombre del negocio', 'q1'], ['ruc', 'RUC', 'q2'], ['direccion', 'Dirección', 'q3'], ['telefono', 'Teléfono', 'q4']];
@@ -70,10 +70,10 @@ export function Negocio() {
           </div>
         </div>
       </div>
-      <Dialogo abierto={ok} alCerrar={() => setOk(false)}>
+      <Modal abierto={ok} alCerrar={() => setOk(false)}>
         <h2>Guardado</h2><p>Ya sale así en las hojas impresas.</p>
         <div className="pie"><button className="b p" data-af="" onClick={() => setOk(false)}>Entendido</button></div>
-      </Dialogo>
+      </Modal>
     </>
   );
 }

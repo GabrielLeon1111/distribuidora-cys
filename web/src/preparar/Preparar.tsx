@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { datos, type Cuenta, type LineaPedido, type MotivoFalta, type PedidoPrep, type Producto } from '../datos';
 import { mensaje } from '../errores';
-import { Dialogo } from '../marco/Dialogo';
+import { Modal } from '../marco/Modal';
 import { foto } from '../caja/fotos';
 import { gs, norm, plu } from '../caja/util';
 
@@ -232,9 +232,9 @@ export function Preparar({ cuenta, alCambiar }: { cuenta: Cuenta; alCambiar: () 
       </div>
       <div className="card det">{det}</div>
     </div>
-    <Dialogo abierto={!!dlg} alCerrar={() => setDlg(null)} clase={dlg?.k === 'ver' ? 'ancho' : ''} clave={dlg ? dlg.k + ('t' in dlg ? dlg.t : '') : ''}>
+    <Modal abierto={!!dlg} alCerrar={() => setDlg(null)} clase={dlg?.k === 'ver' ? 'ancho' : ''} clave={dlg ? dlg.k + ('t' in dlg ? dlg.t : '') : ''}>
       {dlg && <Ventana dlg={dlg} p={p} porP={pendientesP} prods={prods} cerrar={() => setDlg(null)} confsi={confsi} />}
-    </Dialogo>
+    </Modal>
   </>;
 }
 

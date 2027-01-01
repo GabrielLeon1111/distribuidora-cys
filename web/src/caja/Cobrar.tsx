@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { datos, ErrorCys, type CobroHecho, type DevolucionHecha, type DocDevolucion, type DocDevolucionVer, type FacturaCobro,
   type FacturaVer, type LineaFactura, type Negocio, type PedidoFact } from '../datos';
 import { mensaje } from '../errores';
-import { Dialogo } from '../marco/Dialogo';
+import { Modal } from '../marco/Modal';
 import type { Vista } from '../marco/menu';
 import { foto } from './fotos';
 import { gs, norm } from './util';
@@ -109,12 +109,12 @@ export function Facturar({ alCambiar }: { alCambiar: () => void }) {
       <div className="card lst">{porF.length + porC.length + cobHoy.length + devHoy.length ? lista : <Vacio t="No hay pedidos" />}</div>
       <div className="card det">{det}</div>
     </div>
-    <Dialogo abierto={!!dlg} alCerrar={() => setDlg(null)} clave={dlg?.k}>
+    <Modal abierto={!!dlg} alCerrar={() => setDlg(null)} clave={dlg?.k}>
       {dlg?.k === 'aviso' && <VentanaAviso d={dlg} cerrar={() => setDlg(null)} />}
       {dlg?.k === 'hoja' && <Hoja f={dlg.f} neg={neg} ok={dlg.ok} cerrar={() => setDlg(null)} />}
       {dlg?.k === 'anular' && p?.factura && <Anular numero={p.factura.numero} cerrar={() => setDlg(null)}
         anular={async m => { await datos.anularFactura(p.factura!.id, m); setDlg(null); await cargar(); }} />}
-    </Dialogo>
+    </Modal>
   </>;
 }
 
@@ -230,7 +230,7 @@ export function Cobros({ irA, alCambiar }: { irA: (v: Vista) => void; alCambiar:
       <div className="card lst">{izq}</div>
       <div className="card det">{det}</div>
     </div>
-    <Dialogo abierto={!!dlg} alCerrar={() => setDlg(null)} clave={dlg?.k}>
+    <Modal abierto={!!dlg} alCerrar={() => setDlg(null)} clave={dlg?.k}>
       {dlg?.k === 'aviso' && <VentanaAviso d={dlg} cerrar={() => setDlg(null)} />}
       {dlg?.k === 'recibir' && <>
         <h2>¿Recibir los cobros de {q}?</h2>
@@ -247,7 +247,7 @@ export function Cobros({ irA, alCambiar }: { irA: (v: Vista) => void; alCambiar:
         <div className="pie"><button className="b" onClick={() => setDlg(null)}>Cancelar</button>
           <button className="b r" data-af="" disabled={enviando} onClick={() => void deshacer(dlg.c)}>Deshacer</button></div>
       </>}
-    </Dialogo>
+    </Modal>
   </>;
 }
 
@@ -361,7 +361,7 @@ export function Devoluciones() {
       </div>
       <div className="card det">{det}</div>
     </div>
-    <Dialogo abierto={conf} alCerrar={() => setConf(false)}>
+    <Modal abierto={conf} alCerrar={() => setConf(false)}>
       {d && <>
         <h2>¿Registrar la devolución?</h2>
         {d.pagada && forma === 'plata' ? <div className="vto">Entregale al cliente<b>{gs(T)} Gs.</b></div>
@@ -371,6 +371,6 @@ export function Devoluciones() {
         <div className="pie"><button className="b" onClick={() => setConf(false)}>Cancelar</button>
           <button className="b g" data-af="" disabled={enviando} onClick={() => void registrarSi()}>Registrar</button></div>
       </>}
-    </Dialogo>
+    </Modal>
   </>;
 }

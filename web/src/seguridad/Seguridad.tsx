@@ -2,7 +2,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { datos, type Actividad as Act, type Empleado, type GrupoActividad, type Negocio, type Permiso, type Rol, type Sesion } from '../datos';
 import { mensaje } from '../errores';
-import { Dialogo } from '../marco/Dialogo';
+import { Modal } from '../marco/Modal';
 import { useAncho } from '../marco/usos';
 import { gs } from '../caja/util';
 import { atras, HOY, may, Nada, Tabla } from '../gestion/comun';
@@ -108,11 +108,11 @@ export function Reglas() {
       {R('sdos', 'Código al celular', 'Para entrar como administrador, además de la contraseña.', neg.codigoParaAdmin ? 1 : 0,
         [[0, 'No pedir'], [1, 'Pedir siempre']], v => void guardar({ codigoParaAdmin: v === 1 }))}
     </div>}
-    <Dialogo abierto={!!aviso} alCerrar={() => setAviso('')}>
+    <Modal abierto={!!aviso} alCerrar={() => setAviso('')}>
       <h2>No se pudo cambiar</h2>
       <p>{aviso}</p>
       <div className="pie"><button className="b p" onClick={() => setAviso('')} data-af>Listo</button></div>
-    </Dialogo>
+    </Modal>
   </>;
 }
 

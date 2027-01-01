@@ -4,7 +4,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import { datos, type Cuenta, type FacturaHis, type FacturaVer, type Negocio } from '../datos';
 import { mensaje } from '../errores';
-import { Dialogo } from '../marco/Dialogo';
+import { Modal } from '../marco/Modal';
 import { useAncho } from '../marco/usos';
 import { gs } from '../caja/util';
 import { atras, Eti, Fila, HOY, may, Tabla, type Tono } from '../gestion/comun';
@@ -113,9 +113,9 @@ export function Historial({ cuenta }: { cuenta: Cuenta }) {
   return <>
     {dos ? <div className="hp"><div className="card">{izq}</div><div className="card" id="hd">{derecha()}</div></div>
       : <div className="card" style={{ maxWidth: 720, width: '100%', margin: '0 auto' }}>{izq}</div>}
-    <Dialogo abierto={!!ver} alCerrar={() => setVer(null)} clave={ver?.id}>
+    <Modal abierto={!!ver} alCerrar={() => setVer(null)} clave={ver?.id}>
       {ver && <Hoja f={ver} neg={neg} cerrar={() => setVer(null)} />}
-    </Dialogo>
+    </Modal>
   </>;
 }
 

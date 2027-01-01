@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { datos, type CompraProv, type ProveedorAdm } from '../datos';
 import { mensaje } from '../errores';
-import { Dialogo } from '../marco/Dialogo';
+import { Modal } from '../marco/Modal';
 import { useAncho } from '../marco/usos';
 import { gs, norm } from '../caja/util';
 import { Fila, Nada, Tabla, fcor, may } from './comun';
@@ -47,10 +47,10 @@ export function Proveedores() {
               m={`${p.compras} compra${p.compras === 1 ? '' : 's'} · última: ${p.ultima ? fcor(p.ultima) : 'nunca'}`} v={p.comprado ? gs(p.comprado) : ''} />)}</div>}
       </div>
 
-      <Dialogo abierto={!!dlg} alCerrar={cerrar} clave={dlg ? dlg.k + (dlg.id ?? 'n') : ''}>
+      <Modal abierto={!!dlg} alCerrar={cerrar} clave={dlg ? dlg.k + (dlg.id ?? 'n') : ''}>
         {dlg?.k === 'form' && <Form p={dlg.id === null ? null : pr(dlg.id)} cerrar={cerrar} listo={() => void listo()} />}
         {dlg?.k === 'ver' && <Ver p={pr(dlg.id)} cerrar={cerrar} editar={() => setDlg({ k: 'form', id: dlg.id })} />}
-      </Dialogo>
+      </Modal>
     </>
   );
 }

@@ -7,7 +7,7 @@ import {
   type Negocio, type Producto, type Retiro, type VentaHecha,
 } from '../datos';
 import { mensaje } from '../errores';
-import { Dialogo } from '../marco/Dialogo';
+import { Modal } from '../marco/Modal';
 import { foto } from './fotos';
 import { DEN, MET, METODO, SN, enGs, fino, gs, norm, nu, nuevoId, plu } from './util';
 
@@ -36,9 +36,9 @@ export function Caja({ cuenta, alCambiar }: { cuenta: Cuenta; alCambiar: (c: Caj
           setAviso({ t: `Caja N° ${n} cerrada`, x: `Contaste ${gs(contado)} Gs. en efectivo. Ya podés abrir una caja nueva.` });
         }} />
       : <Apertura numero={proxima} alAbrir={pon} />}
-    <Dialogo abierto={!!aviso} alCerrar={() => setAviso(null)} clave={aviso?.t}>
+    <Modal abierto={!!aviso} alCerrar={() => setAviso(null)} clave={aviso?.t}>
       {aviso && <><h2>{aviso.t}</h2><p>{aviso.x}</p><div className="pie"><button className="b p" data-af="" onClick={() => setAviso(null)}>Entendido</button></div></>}
-    </Dialogo>
+    </Modal>
   </>;
 }
 
@@ -309,7 +309,7 @@ function Pos({ cuenta, caja, negocio, alCerrar }: { cuenta: Cuenta; caja: CajaAb
     <div className="tec">{[['+ −', 'Cambiar cantidad'], ['F8', 'Exacto'], ['F9', 'Recibido'], ['F11', 'Cambiar método'], ['F12', 'Cobrar'], ['Ctrl+P', 'Pausar'], ['Ctrl+F9', 'Cerrar caja']]
       .map(([k, n]) => <span key={k}><kbd>{k}</kbd> {n}</span>)}</div>
 
-    <Dialogo abierto={!!dlg} alCerrar={() => setDlg(null)} fijo={dlg?.k === 'pausa'} clase={dlg?.k === 'ver' ? 'ancho' : ''}
+    <Modal abierto={!!dlg} alCerrar={() => setDlg(null)} fijo={dlg?.k === 'pausa'} clase={dlg?.k === 'ver' ? 'ancho' : ''}
       clave={dlg ? dlg.k + ('pid' in dlg ? dlg.pid : '') + ('t' in dlg ? dlg.t : '') : ''}>
       {dlg && <Ventana key={dlg.k + ('pid' in dlg ? dlg.pid : '') + ('t' in dlg ? dlg.t : '')} dlg={dlg} cerrar={() => setDlg(null)} ir={setDlg} cuenta={cuenta} caja={caja} negocio={negocio}
         prods={prods} clis={clis} libre={libre} dispo={dispo} Mini={Mini} pone={pone}
@@ -319,7 +319,7 @@ function Pos({ cuenta, caja, negocio, alCerrar }: { cuenta: Cuenta; caja: CajaAb
         clienteNuevo={c => { setClis([...clis, c]); setCli(c); setUsf(false); setDlg(null); }}
         imprimir={async id => setComprobante(await datos.verRetiro(id))}
         alCerrar={alCerrar} anulada={() => cargar()} />}
-    </Dialogo>
+    </Modal>
     {createPortal(<div id="imprimir">{comprobante && <Comprobante r={comprobante} />}</div>, document.body)}
   </>;
 }

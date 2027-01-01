@@ -3,7 +3,8 @@
 import { Fragment, useEffect, useState, type FormEvent } from 'react';
 import { datos, type EstadoPedido, type PedidoAdm, type PedidoAdmVer } from '../datos';
 import { mensaje } from '../errores';
-import { Dialogo } from '../marco/Dialogo';
+import { Modal } from '../marco/Modal';
+import { Badge } from '../marco/Badge';
 import { useAncho } from '../marco/usos';
 import { gs, norm } from '../caja/util';
 import { atras, Eti, Fila, HOY, Nada, Tabla, fcor, may, type Tono } from '../gestion/comun';
@@ -44,6 +45,7 @@ export function Pedidos() {
 
   const vendedores = [...new Set((L ?? []).map(p => p.vendedor))].sort();
   const base = (L ?? []).filter(p => (!vend || p.vendedor === vend) && (!q.trim() || norm(`${p.cliente} ${p.numero}`).includes(norm(q.trim()))));
+  const nuevos = base.filter(p => p.estado === 'enviado').length;   // levantados y nadie los empezó
   const cuenta = (k: Filtro) => base.filter(FILTROS.find(x => x[0] === k)![2]).length;
   const V = base.filter(FILTROS.find(x => x[0] === f)![2]);
   const vivos = V.filter(p => p.estado !== 'cancelado'), suma = vivos.reduce((t, p) => t + cuanto(p), 0);
@@ -66,7 +68,7 @@ export function Pedidos() {
         <div className="hr ped-f">{fecha('pa', 'Desde', a, setA, atras(6))}{fecha('pb', 'Hasta', b, setB, HOY())}</div>
         <div className="fil" style={{ marginTop: 12 }}>
           {FILTROS.map(([k, t]) => { const c = cuenta(k); return (
-            <button key={k} className={`b ${f === k ? 'on' : ''}`} onClick={() => cambia(() => setF(k))}>{t}{L && <span className="ped-n">{c}</span>}</button>
+            <button key={k} className={`b ${f === k ? 'on' : ''}`} onClick={() => cambia(() => setF(k))}>{t}{L && <span className="ped-n">{c}</span>}{k === 'curso' && <Badge n={nuevos} titulo={`${nuevos} pedidos nuevos sin revisar`} />}</button>
           ); })}
         </div>
         {error && <p className="err" role="alert">{error}</p>}
@@ -88,9 +90,9 @@ export function Pedidos() {
         {V.length > n && <button className="lk3" style={{ display: 'block', margin: '4px auto', minHeight: 44 }} onClick={() => setN(n + 40)}>Ver más</button>}
       </div>}
 
-      <Dialogo abierto={!!ver} alCerrar={() => setVer(null)} clave={ver?.id}>
+      <Modal abierto={!!ver} alCerrar={() => setVer(null)} clave={ver?.id}>
         {ver && <Detalle p={ver} cerrar={() => setVer(null)} listo={() => { setVer(null); void cargar(); }} />}
-      </Dialogo>
+      </Modal>
     </>
   );
 }

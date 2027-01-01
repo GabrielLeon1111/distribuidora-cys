@@ -4,7 +4,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { datos, type CajaParaPagar, type ComisionEmpleado, type PagoEmpleado, type TipoPago } from '../datos';
 import { mensaje } from '../errores';
-import { Dialogo } from '../marco/Dialogo';
+import { Modal } from '../marco/Modal';
 import { ROL_CORTO } from '../marco/menu';
 import { enGs, gs, nu } from '../caja/util';
 
@@ -113,10 +113,10 @@ export function Comisiones() {
         )}
       </div>
 
-      <Dialogo abierto={!!paso && !!e} alCerrar={() => setPaso(null)} clave={paso?.k}>
+      <Modal abierto={!!paso && !!e} alCerrar={() => setPaso(null)} clave={paso?.k}>
         {paso && e && <Pago e={e} paso={paso} ir={setPaso} cerrar={() => setPaso(null)}
           pagado={async (tipo, monto) => { setPaso({ k: 'listo', tipo, monto }); await cargar(e.id); }} />}
-      </Dialogo>
+      </Modal>
     </>
   );
 }

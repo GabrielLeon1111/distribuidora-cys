@@ -17,6 +17,7 @@ export interface Contadores {
   facturar: number;   // pedidos en estado "preparado"
   cobrar: number;     // facturas por cobrar
   preparar: number;   // pedidos sin confirmar (enviado o preparando)
+  nuevos: number;     // pedidos que levantaron los vendedores y nadie empezó a preparar (enviado)
   avisos: number;     // avisos "Para revisar" del resumen
 }
 

@@ -214,28 +214,51 @@ class Borradores extends StatelessWidget {
   }
 }
 
-Future<void> aviso(BuildContext context, String titulo, String texto) => showDialog<void>(
+/// Bottom sheet: todas las ventanas de la app suben desde abajo (con la manija para bajarlas).
+Future<T?> hoja<T>(BuildContext context, {required WidgetBuilder builder, bool conTeclado = false}) => showModalBottomSheet<T>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: Text(titulo, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
-        content: Text(texto),
-        actions: [FilledButton(autofocus: true, onPressed: () => Navigator.pop(c), child: const Text('Entendido'))],
-      ),
+      isScrollControlled: conTeclado,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: C.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: builder,
+    );
+
+/// Título y texto de una hoja, con sus botones abajo a todo el ancho.
+class _Mensaje extends StatelessWidget {
+  const _Mensaje(this.titulo, this.texto, this.botones);
+  final String titulo, texto;
+  final List<Widget> botones;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(titulo, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          Text(texto, style: const TextStyle(fontSize: 15.5, height: 1.35)),
+          const SizedBox(height: 20),
+          Row(children: [for (final (i, b) in botones.indexed) ...[if (i > 0) const SizedBox(width: 10), Expanded(child: b)]]),
+        ]),
+      );
+}
+
+const _alto = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size.fromHeight(50)));
+
+Future<void> aviso(BuildContext context, String titulo, String texto) => hoja<void>(
+      context,
+      builder: (c) => _Mensaje(titulo, texto, [FilledButton(style: _alto, autofocus: true, onPressed: () => Navigator.pop(c), child: const Text('Entendido'))]),
     );
 
 Future<bool> confirmar(BuildContext context, String titulo, String texto, {required String no, required String si, bool peligro = false}) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(titulo, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
-        content: Text(texto),
-        actions: [
-          OutlinedButton(onPressed: () => Navigator.pop(c, false), child: Text(no)),
-          FilledButton(
-              style: peligro ? FilledButton.styleFrom(backgroundColor: C.red) : null,
-              onPressed: () => Navigator.pop(c, true),
-              child: Text(si)),
-        ],
-      ),
+    await hoja<bool>(
+      context,
+      builder: (c) => _Mensaje(titulo, texto, [
+        OutlinedButton(style: _alto, onPressed: () => Navigator.pop(c, false), child: Text(no)),
+        FilledButton(
+            style: peligro ? _alto.merge(FilledButton.styleFrom(backgroundColor: C.red)) : _alto,
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(si)),
+      ]),
     ) ??
     false;

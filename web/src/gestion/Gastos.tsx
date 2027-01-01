@@ -4,7 +4,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { datos, type Gasto, type GastosDelMes, type RetiroARevisar } from '../datos';
 import { mensaje } from '../errores';
-import { Dialogo } from '../marco/Dialogo';
+import { Modal } from '../marco/Modal';
 import { useAncho } from '../marco/usos';
 import { enGs, gs, norm, nu } from '../caja/util';
 import { Fila, HOY, Nada, Pie, Tabla, TarjA, fcor, may, mesK, mesN } from './comun';
@@ -108,12 +108,12 @@ export function Gastos() {
         </div>
       </div>
 
-      <Dialogo abierto={!!dlg} alCerrar={cerrar} clave={dlg ? dlg.k + ('g' in dlg ? dlg.g.id ?? 'n' : '') : ''}>
+      <Modal abierto={!!dlg} alCerrar={cerrar} clave={dlg ? dlg.k + ('g' in dlg ? dlg.g.id ?? 'n' : '') : ''}>
         {dlg?.k === 'aviso' && <><h2>{dlg.t}</h2><p>{dlg.x}</p><div className="pie"><button className="b p" data-af="" onClick={cerrar}>Entendido</button></div></>}
         {dlg?.k === 'form' && <GastoForm g={dlg.g} otros={otros} empleados={empleados} cerrar={cerrar} listo={listo}
           borrar={() => { const g = d.gastos.find(x => x.id === dlg.g.id); if (g) setDlg({ k: 'borrar', g }); }} />}
         {dlg?.k === 'borrar' && <Borrar g={dlg.g} cerrar={cerrar} listo={listo} />}
-      </Dialogo>
+      </Modal>
     </>
   );
 }

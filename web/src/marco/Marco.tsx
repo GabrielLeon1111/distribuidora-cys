@@ -2,7 +2,8 @@
 // Copia la estructura de draw() del prototipo para que se vea igual.
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Contadores, Cuenta } from '../datos';
-import { Dialogo } from './Dialogo';
+import { Modal } from './Modal';
+import { Badge } from './Badge';
 import { GRUPOS, ICONOS, LUNA, MENU, ROL_CORTO, SOL, esGrupo, type Grupo, type Vista } from './menu';
 import { useAncho, useTema } from './usos';
 
@@ -50,7 +51,7 @@ export function Marco({ cuenta, vista, irA, titulo, chip, contadores, alSalir, c
             }
             const v = o.k as Vista, c = o.c && contadores ? contadores[o.c] : 0;
             return <button key={v} className={vista === v ? 'on' : ''} onClick={() => irA(v)}>
-              {adm && <Icono k={v} />}{o.n}{c ? <i>{c}</i> : null}
+              {adm && <Icono k={v} />}{o.n}<Badge n={c} titulo={o.c === 'nuevos' ? `${c} pedidos nuevos sin revisar` : undefined} />
             </button>;
           })}
         </nav>
@@ -72,7 +73,7 @@ export function Marco({ cuenta, vista, irA, titulo, chip, contadores, alSalir, c
         <main id="v">{children}</main>
       </div>
 
-      <Dialogo abierto={!!lista} alCerrar={() => setLista(null)}>
+      <Modal abierto={!!lista} alCerrar={() => setLista(null)}>
         {lista && <>
           <h2>{lista === 'ges' ? 'Gestión' : 'Seguridad'}</h2>
           <div className="hl" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
@@ -81,16 +82,16 @@ export function Marco({ cuenta, vista, irA, titulo, chip, contadores, alSalir, c
           </div>
           <div className="pie"><button className="b p" data-af="" onClick={() => setLista(null)}>Listo</button></div>
         </>}
-      </Dialogo>
+      </Modal>
 
-      <Dialogo abierto={salir} alCerrar={() => setSalir(false)}>
+      <Modal abierto={salir} alCerrar={() => setSalir(false)}>
         <h2>¿Cerrar sesión?</h2>
         <p>Para volver a entrar vas a necesitar tu usuario y contraseña.</p>
         <div className="pie">
           <button className="b" onClick={() => setSalir(false)}>Cancelar</button>
           <button className="b r" data-af="" onClick={() => { setSalir(false); alSalir(); }}>Salir</button>
         </div>
-      </Dialogo>
+      </Modal>
     </div>
   );
 }

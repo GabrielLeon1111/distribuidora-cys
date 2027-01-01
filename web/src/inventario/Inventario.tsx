@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { datos, type Movimiento, type ProductoInv, type Proveedor, type TipoMovimiento } from '../datos';
 import { mensaje } from '../errores';
-import { Dialogo } from '../marco/Dialogo';
+import { Modal } from '../marco/Modal';
 import { DIB, foto } from '../caja/fotos';
 import { enGs, gs, norm, nu } from '../caja/util';
 
@@ -165,7 +165,7 @@ export function Inventario() {
       </div>
       {cuerpo}
     </div>
-    <Dialogo abierto={!!dlg} alCerrar={cerrar} clase={dlg && ['ver', 'compra'].includes(dlg.k) ? 'ancho' : ''}
+    <Modal abierto={!!dlg} alCerrar={cerrar} clase={dlg && ['ver', 'compra'].includes(dlg.k) ? 'ancho' : ''}
       clave={dlg ? dlg.k + ('id' in dlg ? dlg.id : '') + ('t' in dlg ? dlg.t : '') : ''}>
       {dlg?.k === 'aviso' && <><h2>{dlg.t}</h2><p>{dlg.x}</p><div className="pie"><button className="b p" data-af="" onClick={cerrar}>Entendido</button></div></>}
       {dlg?.k === 'ver' && <Ficha a={art(dlg.id)} ir={setDlg} cerrar={cerrar} aviso={aviso} listo={listo} />}
@@ -173,7 +173,7 @@ export function Inventario() {
       {dlg?.k === 'compra' && <Compra arts={comprables} cats={cats} id={dlg.id} cerrar={cerrar} listo={listo} recargar={cargar} />}
       {dlg?.k === 'sal' && <Salida a={art(dlg.id)} t={dlg.t} cerrar={cerrar} listo={listo} />}
       {dlg?.k === 'comV' && <ComisionVarios l={filtr} cat={cat} cerrar={cerrar} listo={listo} />}
-    </Dialogo>
+    </Modal>
   </>;
 }
 

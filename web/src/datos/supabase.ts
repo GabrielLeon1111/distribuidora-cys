@@ -396,13 +396,14 @@ export const datosSupabase: Datos = {
   async contadores(rol) {
     const cuenta = async (p: PromiseLike<{ count: number | null; error: unknown }>) => { const r = await p; return r.error ? 0 : n(r.count); };
     const ped = (estados: string[]) => sb().from('pedidos').select('id', { count: 'exact', head: true }).in('estado', estados);
-    const [facturar, cobrar, preparar, avisos] = await Promise.all([
+    const [facturar, cobrar, preparar, nuevos, avisos] = await Promise.all([
       rol === 'cajero' || rol === 'administrador' ? cuenta(ped(['preparado'])) : 0,
       rol === 'cajero' || rol === 'administrador' ? cuenta(sb().from('facturas').select('id', { count: 'exact', head: true }).eq('estado', 'por_cobrar').not('pedido_id', 'is', null)) : 0,
       rol === 'preparador' || rol === 'administrador' ? cuenta(ped(['enviado', 'preparando'])) : 0,
+      rol === 'administrador' ? cuenta(ped(['enviado'])) : 0,
       rol === 'administrador' ? datosSupabase.avisos().then(a => a.length, () => 0) : 0,
     ]);
-    return { facturar, cobrar, preparar, avisos };
+    return { facturar, cobrar, preparar, nuevos, avisos };
   },
   async avisos() {
     if ((await quien()).rol !== 'administrador') return [];

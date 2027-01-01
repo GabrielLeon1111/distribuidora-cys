@@ -168,7 +168,7 @@ class _EntrarState extends State<_Entrar> {
 
 enum _Paso { pedir, codigo, nueva, listo }
 
-/// ¿Olvidaste tu contraseña?: usuario o correo → código de 6 letras y números (vence en 5 minutos) → se verifica → contraseña nueva.
+/// ¿Olvidaste tu contraseña?: usuario o correo → código de 6 números (vence en 5 minutos) → se verifica → contraseña nueva.
 class _Olvido extends StatefulWidget {
   const _Olvido({super.key, required this.volver});
   final void Function(String? usuario) volver;
@@ -216,7 +216,7 @@ class _OlvidoState extends State<_Olvido> {
 
   Future<void> _verificar() async {
     final cod = _cod.text.trim();
-    if (cod.length != 6) return setState(() => _error = 'El código tiene 6 letras y números.');
+    if (cod.length != 6) return setState(() => _error = 'El código tiene 6 números.');
     if (_falta == Duration.zero) return setState(() => _error = 'El código venció. Pedí uno nuevo.');
     FocusScope.of(context).unfocus();
     setState(() { _enviando = true; _error = ''; });
@@ -344,7 +344,7 @@ class _OlvidoState extends State<_Olvido> {
   Widget _pasoCodigo() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         const Text('Revisá tu correo', style: _titulo),
         const SizedBox(height: 6),
-        const Text('Si la cuenta tiene un correo cargado, te llegó un código de 6 letras y números. '
+        const Text('Si la cuenta tiene un correo cargado, te llegó un código de 6 números. '
             'Si no tiene correo, pedile al administrador una contraseña nueva.', style: TextStyle(color: C.mut, fontSize: 15, height: 1.35)),
         const SizedBox(height: 12),
         _vence(),
@@ -358,8 +358,8 @@ class _OlvidoState extends State<_Olvido> {
         const SizedBox(height: 6),
         TextField(
           controller: _cod, focusNode: _focoCodigo, autofocus: true, autocorrect: false, enableSuggestions: false, maxLength: 6, textAlign: TextAlign.center,
-          textCapitalization: TextCapitalization.characters, keyboardType: TextInputType.visiblePassword,
-          inputFormatters: [_Mayusculas(), FilteringTextInputFormatter.allow(RegExp('[A-Z0-9]'))],
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           onChanged: (_) => _limpiar(), onSubmitted: (_) => _verificar(),
           style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: 10, fontFamily: 'monospace'),
           decoration: _campo(Icons.pin_outlined).copyWith(counterText: '', hintText: '······', hintStyle: const TextStyle(color: C.bor, letterSpacing: 10)),
@@ -396,10 +396,6 @@ class _OlvidoState extends State<_Olvido> {
       ]);
 }
 
-class _Mayusculas extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue a, TextEditingValue b) => b.copyWith(text: b.text.toUpperCase());
-}
 
 /// Arriba: el logo, la cuadrícula con brillo azul, el camión y los íconos que flotan.
 class _Marca extends StatefulWidget {

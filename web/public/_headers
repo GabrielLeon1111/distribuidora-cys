@@ -1,0 +1,9 @@
+# Cabeceras para el hosting (Netlify o Cloudflare Pages las leen de este archivo).
+# La política de contenido ya va en el index.html; estas no se pueden poner ahí.
+/*
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains

@@ -30,6 +30,12 @@ export function App() {
   const [pedida, irA] = useVista();
 
   useEffect(() => { datos.sesion().then(setCuenta, () => setCuenta(null)); }, []);
+  // La sesión venció o la cerraron desde "Equipos conectados": vuelve al ingreso
+  useEffect(() => {
+    const fuera = () => { location.hash = ''; setCuenta(null); setContadores(null); setCaja(null); setProvisoria(''); };
+    addEventListener('cys:sesion-vencida', fuera);
+    return () => removeEventListener('cys:sesion-vencida', fuera);
+  }, []);
   useEffect(() => {
     if (!cuenta || cuenta.debeCambiarClave) return;
     datos.contadores(cuenta.rol).then(setContadores);

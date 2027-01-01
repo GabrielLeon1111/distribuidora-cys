@@ -23,13 +23,8 @@ class ServidorPrueba implements Servidor {
   };
   /// Códigos para crear una contraseña nueva, por cuenta.
   final Map<int, ({String codigo, DateTime vence, int intentos})> _codigos = {};
-  static const _letras = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sin 0, O, 1, I, L para no confundirlas
-  static String codigoNuevo(Random r) {
-    while (true) {
-      final c = List.generate(6, (_) => _letras[r.nextInt(_letras.length)]).join();
-      if (c.contains(RegExp(r'[A-Z]')) && c.contains(RegExp(r'[0-9]'))) return c;
-    }
-  }
+  /// 6 números, como el código que manda Supabase.
+  static String codigoNuevo(Random r) => r.nextInt(1000000).toString().padLeft(6, '0');
   static const _noVendedores = {'admin', 'ana', 'luis'};
 
   Cuenta? _yo;
@@ -86,7 +81,7 @@ class ServidorPrueba implements Servidor {
     final c = _cuentas[usuarioOCorreo.trim().toLowerCase()], x = c == null ? null : _codigos[c.id];
     if (c == null || x == null) throw ErrorCys('CODIGO_INCORRECTO');
     if (DateTime.now().isAfter(x.vence)) { _codigos.remove(c.id); throw ErrorCys('CODIGO_VENCIDO'); }
-    if (x.codigo != codigo.trim().toUpperCase()) {
+    if (x.codigo != codigo.replaceAll(RegExp(r'\D'), '')) {
       if (x.intentos + 1 >= 5) { _codigos.remove(c.id); throw ErrorCys('CODIGO_ANULADO'); }
       _codigos[c.id] = (codigo: x.codigo, vence: x.vence, intentos: x.intentos + 1);
       throw ErrorCys('CODIGO_INCORRECTO');

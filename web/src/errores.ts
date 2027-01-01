@@ -52,6 +52,13 @@ const TEXTOS: Record<string, string | ((d?: string) => string)> = {
   DEMASIADOS_INTENTOS: 'Demasiados intentos. Esperá unos minutos y probá de nuevo.',
   ESCRIBI_TU_USUARIO_O_CORREO: 'Escribí tu usuario o tu correo.',
   FACTURA_NO_ENCONTRADA: 'Esa factura no está.',
+  SESION_VENCIDA: 'Tu sesión se cerró. Volvé a entrar.',
+  CLAVE_LARGA: 'La contraseña es muy larga: hasta 72 letras o números.',
+  CLAVE_IGUAL: 'La contraseña nueva tiene que ser distinta de la actual.',
+  CLAVE_DEBIL: 'Esa contraseña es muy fácil. Usá otra.',
+  SIN_CONFIGURAR: 'Falta configurar el servidor. Avisá al administrador.',
+  FALTA_EN_EL_SERVIDOR: 'Eso todavía no está en el servidor. Avisá al administrador.',
+  YA_EXISTE: 'Ya hay uno igual.',
   // clientes
   FALTA_EL_NOMBRE_DEL_LOCAL: 'Falta el nombre del local.',
   RUC_NO_VALIDO: 'El RUC o CI debe ser como 4521367-0 o 4521367.',

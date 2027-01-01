@@ -20,7 +20,7 @@ teléfono y se envía solo cuando vuelve (o con el botón amarillo *Sincronizar*
   marcado *No se envió* hasta corregirlo; un pedido de un cliente con error espera a ese cliente.
 - Ve sus clientes y los que no tienen vendedor. Sin el permiso *cargar clientes nuevos* no puede
   darlos de alta; sin *ver su comisión* no ve el recuadro de comisión.
-- ¿Olvidaste tu contraseña?: llega al correo un código de 6 letras y números que vence en 5 minutos.
+- ¿Olvidaste tu contraseña?: llega al correo un código de 6 números que vence en 5 minutos.
   Primero se verifica el código y recién entonces pide la contraseña nueva. Sirve una sola vez,
   al quinto intento mal se anula y pedir otro anula el anterior.
 - La sesión se guarda en el almacén seguro del teléfono; lo demás, en el teléfono, y se borra al salir.

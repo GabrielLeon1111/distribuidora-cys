@@ -7,7 +7,7 @@ import '../models/modelos.dart';
 abstract class Servidor {
   Future<Cuenta> entrar(String usuario, String clave);
   Future<void> salir();
-  /// ¿Olvidaste tu contraseña?: manda al correo de la cuenta un código de 6 letras y números que vence en 5 minutos.
+  /// ¿Olvidaste tu contraseña?: manda al correo de la cuenta un código de 6 números que vence en 5 minutos.
   /// Contesta igual exista o no la cuenta. Pedir otro anula el anterior.
   Future<CodigoEnviado> recuperarClave(String usuarioOCorreo);
   /// Verifica el código antes de pedir la contraseña nueva (no lo gasta). Cuenta los intentos.

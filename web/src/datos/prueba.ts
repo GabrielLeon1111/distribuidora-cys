@@ -533,22 +533,16 @@ function miSesion() {
 }
 const EQUIPO = 'Esta computadora · ' + (/Edg\//.test(navigator.userAgent) ? 'Edge' : /Firefox/.test(navigator.userAgent) ? 'Firefox' : 'Chrome');
 
-// ---- Recuperar la contraseña: código de 6 letras y números que vence en 5 minutos ----
+// ---- Recuperar la contraseña: código de 6 números que vence (como el de Supabase) en 5 minutos ----
 const CODIGOS = new Map<number, { codigo: string; vence: number; intentos: number }>();
-const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // sin 0, O, 1, I, L para no confundirlas
-function codigoNuevo() {
-  for (;;) {
-    const c = Array.from(crypto.getRandomValues(new Uint32Array(6)), n => LETRAS[n % LETRAS.length]).join('');
-    if (/[A-Z]/.test(c) && /\d/.test(c)) return c;
-  }
-}
+const codigoNuevo = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
 const cuentaPor = (dato: string) => { const u = dato.trim().toLowerCase(); return CUENTAS.find(x => x.estado === 'activo' && (x.usuario === u || x.correo === u)); };
 /** Que el código exista, no haya vencido y sea ese. Al quinto intento mal se anula. */
 function revisarCodigo(dato: string, codigo: string) {
   const c = cuentaPor(dato), x = c && CODIGOS.get(c.id);
   if (!c || !x) throw new ErrorCys('CODIGO_INCORRECTO');
   if (Date.now() > x.vence) { CODIGOS.delete(c.id); throw new ErrorCys('CODIGO_VENCIDO'); }
-  if (x.codigo !== codigo.trim().toUpperCase()) {
+  if (x.codigo !== codigo.replace(/\D/g, '')) {
     if (++x.intentos >= 5) { CODIGOS.delete(c.id); throw new ErrorCys('CODIGO_ANULADO'); }
     throw new ErrorCys('CODIGO_INCORRECTO');
   }

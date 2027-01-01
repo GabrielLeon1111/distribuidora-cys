@@ -122,7 +122,7 @@ export interface Datos {
   restaurarEmpleado(id: number): Promise<string>;
 
   // ---- Recuperar la contraseña (sin sesión) ----
-  /** Manda al correo de la cuenta, si tiene, un código de 6 letras y números que vence en 5 minutos.
+  /** Manda al correo de la cuenta, si tiene, un código de 6 números que vence en 5 minutos.
    *  Siempre responde igual (no dice si existe). Pedir otro anula el anterior.
    *  vence: fecha y hora ISO. codigoDePrueba: solo con datos de prueba, porque no se manda ningún correo. */
   recuperarClave(dato: string): Promise<{ vence: string; codigoDePrueba?: string }>;

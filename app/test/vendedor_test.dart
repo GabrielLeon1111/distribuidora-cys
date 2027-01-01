@@ -183,13 +183,11 @@ void main() {
     expect(v.comision, isNull);
   });
 
-  test('código para una contraseña nueva: 6 letras y números, un solo uso, 5 intentos', () async {
+  test('código para una contraseña nueva: 6 números, un solo uso, 5 intentos', () async {
     final r = Random(3);
     for (var i = 0; i < 200; i++) {
       final c = ServidorPrueba.codigoNuevo(r);
-      expect(c, matches(RegExp(r'^[A-HJKMNP-Z2-9]{6}$')));
-      expect(c, matches(RegExp('[A-Z]')));
-      expect(c, matches(RegExp('[0-9]')));
+      expect(c, matches(RegExp(r'^[0-9]{6}$')));
     }
     final s = SenalFalsa(), v = Vendedor(senal: s);
     await v.iniciar();

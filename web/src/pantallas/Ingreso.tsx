@@ -119,7 +119,7 @@ const OK = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
 const RELOJ = '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>';
 const CANDADO = '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>';
 
-/** ¿Olvidaste tu contraseña?: usuario o correo → código de 6 letras y números que vence en 5 minutos →
+/** ¿Olvidaste tu contraseña?: usuario o correo → código de 6 números que vence en 5 minutos →
  *  se verifica → recién entonces la contraseña nueva. Responde igual exista o no la cuenta. */
 function Olvido({ volver }: { volver: (usuario?: string) => void }) {
   const [paso, setPaso] = useState<'pedir' | 'codigo' | 'nueva' | 'listo'>('pedir');
@@ -155,7 +155,7 @@ function Olvido({ volver }: { volver: (usuario?: string) => void }) {
   }
   async function verificar(e: FormEvent) {
     e.preventDefault();
-    if (codigo.length !== 6) return setEr('El código tiene 6 letras y números.');
+    if (codigo.length !== 6) return setEr('El código tiene 6 números.');
     if (vencio) return setEr('El código venció. Pedí uno nuevo.');
     const x = await hacer(async () => { await datos.verificarCodigo(dato, codigo); setPaso('nueva'); });
     if (x && (x as { codigo?: string }).codigo !== 'CODIGO_INCORRECTO') setCodigo('');
@@ -204,12 +204,12 @@ function Olvido({ volver }: { volver: (usuario?: string) => void }) {
   if (paso === 'codigo') return (
     <form className="ing-form" onSubmit={verificar} onInput={() => setEr('')} noValidate>
       <h2>Revisá tu correo</h2>
-      <p className="mut">Si la cuenta tiene un correo cargado, te llegó un código de 6 letras y números. Si no tiene correo, pedile al administrador una contraseña nueva.</p>
+      <p className="mut">Si la cuenta tiene un correo cargado, te llegó un código de 6 números. Si no tiene correo, pedile al administrador una contraseña nueva.</p>
       {reloj}
       {prueba && <p className="ing-prueba">Datos de prueba: no se manda ningún correo. El código es <b>{prueba}</b>.</p>}
       <label htmlFor="cod">Código</label>
-      <input id="cod" className="ing-cod" maxLength={6} autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} autoFocus placeholder="······"
-        value={codigo} onChange={e => setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} aria-invalid={!!er} />
+      <input id="cod" className="ing-cod" maxLength={6} autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]*" spellCheck={false} autoFocus placeholder="······"
+        value={codigo} onChange={e => setCodigo(e.target.value.replace(/\D/g, ''))} aria-invalid={!!er} />
       <div className="err" role="alert">{er}</div>
       {boton('Verificar código', 'Verificando…')}
       <p className="ing-otro"><button type="button" className="lk3" disabled={enviando} onClick={() => void pedir()}>Mandar otro código</button> · <button type="button" className="lk3" onClick={() => volver()}>Volver</button></p>

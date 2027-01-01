@@ -32,21 +32,65 @@ function fechas(modo: Modo, mes: string, desde: string, hasta: string): [string,
   }
 }
 
-/** Para revisar: lo del prototipo (avis()); cada aviso lleva a donde se arregla. */
-function ParaRevisar({ irA }: { irA: (v: Vista) => void }) {
-  const [A, setA] = useState<Aviso[] | null>(null);
-  useEffect(() => { let vale = true; datos.avisos().then(a => { if (vale) setA(a); }, () => { if (vale) setA([]); }); return () => { vale = false; }; }, []);
-  if (!A) return null;
+/** Para revisar: lo del prototipo (avis()). Arriba, un aviso chico que baja hasta la lista; abajo, la lista. */
+const AREAS: Record<string, [string, string]> = {
+  cajas: ['Caja', 'M3 7h18v12H3zM3 11h18M7 15h3'],
+  his: ['Cobros', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'],
+  activ: ['Actividad', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2'],
+  inv: ['Inventario', 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10'],
+  gast: ['Gastos', 'M4 6h16v12H4zM12 9v6M9.5 12.5 12 15l2.5-2.5'],
+  ped: ['Pedidos', 'M8 4h8v3H8zM6 5H5v16h14V5h-1M9 12h6M9 16h4'],
+};
+const area = (x: Aviso) => AREAS[x.ir ?? 'ped'];
+const Icono = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+);
+const urgentes = (A: Aviso[]) => A.filter(x => x.grave).length;
+const plural = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`;
+
+function AvisoArriba({ A }: { A: Aviso[] }) {
+  if (!A.length) return null;
+  const u = urgentes(A);
+  const bajar = () => {
+    const el = document.getElementById('para-revisar');
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.classList.remove('rv-luz'); void el.offsetWidth; el.classList.add('rv-luz');
+  };
   return (
-    <div className="card">
-      <h2 className="ta">Para revisar</h2>
-      <div className="hl" style={{ margin: '0 -8px' }}>
-        {A.length ? A.map((x, i) => {
-          const dentro = <><i className={`pt ${x.grave ? 'p4' : ''}`} /><span>{x.titulo}<small>{x.detalle}</small></span></>;
-          return x.ir ? <button key={i} className="hf av" onClick={() => irA(x.ir!)}>{dentro}</button> : <div key={i} className="hf">{dentro}</div>;
-        }) : <p className="mut" style={{ padding: 12 }}>Todo en orden.</p>}
+    <button className={`rv-top ${u ? 'grave' : ''}`} onClick={bajar}>
+      <i className="rv-pun" />
+      <span><b>{plural(A.length, 'cosa para revisar', 'cosas para revisar')}</b>{u > 0 && <small>{plural(u, 'urgente', 'urgentes')}</small>}</span>
+      <em>Ver</em>
+    </button>
+  );
+}
+
+function ParaRevisar({ A, irA }: { A: Aviso[]; irA: (v: Vista) => void }) {
+  const u = urgentes(A), L = [...A].sort((x, y) => Number(y.grave) - Number(x.grave));
+  return (
+    <section className="card rvc" id="para-revisar">
+      <div className="rv-cab">
+        <h2 className="ta">Para revisar</h2>
+        {A.length > 0 && <span className="rv-cuenta">{u > 0 && <i className="grave">{plural(u, 'urgente', 'urgentes')}</i>}<i>{plural(A.length, 'aviso', 'avisos')}</i></span>}
       </div>
-    </div>
+      {A.length ? (
+        <div className="rv-lista">
+          {L.map((x, i) => {
+            const [nom, d] = area(x);
+            const dentro = <>
+              <span className="rv-ic"><Icono d={d} /></span>
+              <span className="rv-tx"><small>{nom}</small><b>{x.titulo}</b><span>{x.detalle}</span></span>
+              {x.ir && <em>Ir</em>}
+            </>;
+            const c = `rv-it ${x.grave ? 'grave' : ''}`;
+            return x.ir ? <button key={i} className={c} onClick={() => irA(x.ir!)}>{dentro}</button> : <div key={i} className={c}>{dentro}</div>;
+          })}
+        </div>
+      ) : (
+        <div className="rv-ok"><span className="rv-ic"><Icono d="M5 12.5l4.5 4.5L19 7.5" /></span><span><b>Todo en orden</b><small>No hay nada para revisar.</small></span></div>
+      )}
+    </section>
   );
 }
 
@@ -60,6 +104,8 @@ export function Informe({ irA }: { irA: (v: Vista) => void }) {
   const [cargando, setCargando] = useState(false);
   const [bajando, setBajando] = useState<'' | 'xlsx' | 'pdf'>('');
   const [error, setError] = useState('');
+  const [A, setA] = useState<Aviso[] | null>(null);
+  useEffect(() => { let vale = true; datos.avisos().then(a => { if (vale) setA(a); }, () => { if (vale) setA([]); }); return () => { vale = false; }; }, []);
 
   const [a, b] = fechas(modo, mes, desde, hasta);
   useEffect(() => {
@@ -83,7 +129,7 @@ export function Informe({ irA }: { irA: (v: Vista) => void }) {
   const t = inf && totales(inf), mesHoy = hoy().slice(0, 7), listo = !!inf && !cargando;
   return (
     <>
-      <ParaRevisar irA={irA} />
+      {A && <AvisoArriba A={A} />}
       <div className="card">
         <h2 className="ta">Ventas y ganancias</h2>
         <div className="fil">
@@ -164,6 +210,7 @@ export function Informe({ irA }: { irA: (v: Vista) => void }) {
           </div>
         </>
       )}
+      {A && <ParaRevisar A={A} irA={irA} />}
     </>
   );
 }

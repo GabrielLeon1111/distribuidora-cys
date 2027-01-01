@@ -122,12 +122,15 @@ export interface Datos {
   restaurarEmpleado(id: number): Promise<string>;
 
   // ---- Recuperar la contraseña (sin sesión) ----
-  /** Manda el enlace al correo de la cuenta, si tiene. Siempre responde igual (no dice si existe).
-   *  enlaceDePrueba: solo con datos de prueba, porque no se manda ningún correo. */
-  recuperarClave(dato: string): Promise<{ enlaceDePrueba?: string }>;
-  /** Se abrió el enlace del correo para crear una contraseña nueva. */
-  hayEnlace(): boolean;
-  claveConEnlace(nueva: string): Promise<void>;
+  /** Manda al correo de la cuenta, si tiene, un código de 6 letras y números que vence en 5 minutos.
+   *  Siempre responde igual (no dice si existe). Pedir otro anula el anterior.
+   *  vence: fecha y hora ISO. codigoDePrueba: solo con datos de prueba, porque no se manda ningún correo. */
+  recuperarClave(dato: string): Promise<{ vence: string; codigoDePrueba?: string }>;
+  /** Verifica el código antes de pedir la contraseña nueva (no lo gasta). Al quinto intento mal se anula.
+   *  Errores: CODIGO_INCORRECTO, CODIGO_VENCIDO, CODIGO_ANULADO. */
+  verificarCodigo(dato: string, codigo: string): Promise<void>;
+  /** Cambia la contraseña con el código verificado; lo gasta y cierra las sesiones abiertas de la cuenta. */
+  cambiarClaveConCodigo(dato: string, codigo: string, nueva: string): Promise<void>;
 
   // ---- Historial de facturas (administrador y cajero) ----
   /** Desde y hasta: AAAA-MM-DD. El cajero ve tres meses (y lo que falta cobrar siempre). */

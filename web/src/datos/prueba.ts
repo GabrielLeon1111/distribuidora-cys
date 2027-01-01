@@ -533,10 +533,27 @@ function miSesion() {
 }
 const EQUIPO = 'Esta computadora · ' + (/Edg\//.test(navigator.userAgent) ? 'Edge' : /Firefox/.test(navigator.userAgent) ? 'Firefox' : 'Chrome');
 
-// ---- Recuperar la contraseña: el enlace del correo ----
-const ENLACES = new Map<string, number>();
-const RECUPERAR = '#recuperar=';
-const tokenDelEnlace = () => (location.hash.startsWith(RECUPERAR) ? location.hash.slice(RECUPERAR.length) : '');
+// ---- Recuperar la contraseña: código de 6 letras y números que vence en 5 minutos ----
+const CODIGOS = new Map<number, { codigo: string; vence: number; intentos: number }>();
+const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // sin 0, O, 1, I, L para no confundirlas
+function codigoNuevo() {
+  for (;;) {
+    const c = Array.from(crypto.getRandomValues(new Uint32Array(6)), n => LETRAS[n % LETRAS.length]).join('');
+    if (/[A-Z]/.test(c) && /\d/.test(c)) return c;
+  }
+}
+const cuentaPor = (dato: string) => { const u = dato.trim().toLowerCase(); return CUENTAS.find(x => x.estado === 'activo' && (x.usuario === u || x.correo === u)); };
+/** Que el código exista, no haya vencido y sea ese. Al quinto intento mal se anula. */
+function revisarCodigo(dato: string, codigo: string) {
+  const c = cuentaPor(dato), x = c && CODIGOS.get(c.id);
+  if (!c || !x) throw new ErrorCys('CODIGO_INCORRECTO');
+  if (Date.now() > x.vence) { CODIGOS.delete(c.id); throw new ErrorCys('CODIGO_VENCIDO'); }
+  if (x.codigo !== codigo.trim().toUpperCase()) {
+    if (++x.intentos >= 5) { CODIGOS.delete(c.id); throw new ErrorCys('CODIGO_ANULADO'); }
+    throw new ErrorCys('CODIGO_INCORRECTO');
+  }
+  return c;
+}
 
 /** Los pedidos como los ve el administrador: los de hoy (PEDIDOS) y los de antes, que salen de sus facturas. */
 function todosLosPedidos(): PedidoAdmVer[] {
@@ -592,22 +609,23 @@ export const datosPrueba: Datos = {
     await espera();
     const u = dato.trim().toLowerCase();
     if (!u) throw new ErrorCys('ESCRIBI_TU_USUARIO_O_CORREO');
-    const c = CUENTAS.find(x => x.estado === 'activo' && (x.usuario === u || x.correo === u));
-    if (!c?.correo) return {};
-    const t = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
-    ENLACES.set(t, c.id);
-    return { enlaceDePrueba: RECUPERAR + t };
+    const vence = Date.now() + 5 * 60000, c = cuentaPor(u);
+    if (!c?.correo) return { vence: new Date(vence).toISOString() };   // igual que si existiera
+    const codigo = codigoNuevo();
+    CODIGOS.set(c.id, { codigo, vence, intentos: 0 });
+    return { vence: new Date(vence).toISOString(), codigoDePrueba: codigo };
   },
-  hayEnlace() { return tokenDelEnlace() !== ''; },
-  async claveConEnlace(nueva) {
+  async verificarCodigo(dato, codigo) {
     await espera();
-    const id = ENLACES.get(tokenDelEnlace()), c = CUENTAS.find(x => x.id === id && x.estado === 'activo');
-    if (!c) throw new ErrorCys('ENLACE_VENCIDO');
+    revisarCodigo(dato, codigo);
+  },
+  async cambiarClaveConCodigo(dato, codigo, nueva) {
+    await espera();
+    const c = revisarCodigo(dato, codigo);
     if (nueva.length < 8) throw new ErrorCys('CLAVE_CORTA');
     c.clave = nueva; c.debeCambiarClave = false;
-    ENLACES.delete(tokenDelEnlace());
+    CODIGOS.delete(c.id);
     cerrarSesionesDe(c.id);
-    history.replaceState(null, '', location.pathname + location.search);
   },
   async negocio() { return { ...NEGOCIO }; },
   async guardarNegocio(d) {

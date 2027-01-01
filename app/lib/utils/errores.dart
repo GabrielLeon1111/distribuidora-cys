@@ -15,6 +15,10 @@ const _textos = {
   'EL_PEDIDO_YA_SE_ESTA_PREPARANDO': 'El depósito ya empezó a preparar este pedido.',
   'RUC_REPETIDO': 'Ese RUC o CI ya está cargado.',
   'DATOS_DEL_CLIENTE': 'Revisá los datos del cliente.',
+  'CODIGO_INCORRECTO': 'El código no es correcto. Revisalo y probá de nuevo.',
+  'CODIGO_VENCIDO': 'El código venció. Pedí uno nuevo.',
+  'CODIGO_ANULADO': 'Probaste demasiadas veces y el código se anuló. Pedí uno nuevo.',
+  'CLAVE_CORTA': 'Usá 8 letras o números, o más.',
 };
 
 String mensaje(Object e) {

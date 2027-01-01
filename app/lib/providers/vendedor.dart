@@ -74,6 +74,11 @@ class Vendedor extends ChangeNotifier {
     await refrescar();
   }
 
+  Future<CodigoEnviado> recuperarClave(String usuarioOCorreo) => servidor.recuperarClave(usuarioOCorreo.trim());
+  Future<void> verificarCodigo(String usuarioOCorreo, String codigo) => servidor.verificarCodigo(usuarioOCorreo.trim(), codigo);
+  Future<void> cambiarClaveConCodigo(String usuarioOCorreo, String codigo, String nueva) =>
+      servidor.cambiarClaveConCodigo(usuarioOCorreo.trim(), codigo, nueva);
+
   Future<void> salir() async {
     await servidor.salir();
     await _almacen.guardarSesion(null);

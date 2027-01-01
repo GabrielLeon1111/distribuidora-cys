@@ -19,7 +19,17 @@ class ServidorPrueba implements Servidor {
     'marcos': Cuenta(id: 4, nombre: 'Marcos', usuario: 'marcos'),
     'marcos@ejemplo.com': Cuenta(id: 4, nombre: 'Marcos', usuario: 'marcos'),
     'sofia': Cuenta(id: 5, nombre: 'Sofía', usuario: 'sofia', quitados: ['ver_comision']),
+    'sofia@ejemplo.com': Cuenta(id: 5, nombre: 'Sofía', usuario: 'sofia', quitados: ['ver_comision']),
   };
+  /// Códigos para crear una contraseña nueva, por cuenta.
+  final Map<int, ({String codigo, DateTime vence, int intentos})> _codigos = {};
+  static const _letras = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sin 0, O, 1, I, L para no confundirlas
+  static String codigoNuevo(Random r) {
+    while (true) {
+      final c = List.generate(6, (_) => _letras[r.nextInt(_letras.length)]).join();
+      if (c.contains(RegExp(r'[A-Z]')) && c.contains(RegExp(r'[0-9]'))) return c;
+    }
+  }
   static const _noVendedores = {'admin', 'ana', 'luis'};
 
   Cuenta? _yo;
@@ -56,8 +66,49 @@ class ServidorPrueba implements Servidor {
     final u = usuario.trim().toLowerCase();
     if (_noVendedores.contains(u) && clave == 'prueba') throw ErrorCys('SOLO_VENDEDORES');
     final c = _cuentas[u];
-    if (c == null || clave != 'prueba') throw ErrorCys('DATOS_INCORRECTOS');
+    final claves = ((await _base())['claves'] as Map?) ?? {};
+    if (c == null || clave != (claves['${c.id}'] ?? 'prueba')) throw ErrorCys('DATOS_INCORRECTOS');
     return _yo = c;
+  }
+
+  @override
+  Future<CodigoEnviado> recuperarClave(String usuarioOCorreo) async {
+    await _espera();
+    final vence = DateTime.now().add(const Duration(minutes: 5)), c = _cuentas[usuarioOCorreo.trim().toLowerCase()];
+    if (c == null) return CodigoEnviado(vence: vence);   // igual que si existiera
+    final codigo = codigoNuevo(Random.secure());
+    _codigos[c.id] = (codigo: codigo, vence: vence, intentos: 0);
+    return CodigoEnviado(vence: vence, codigoDePrueba: codigo);   // datos de prueba: no se manda ningún correo
+  }
+
+  /// Revisa el código: que exista, que no haya vencido y que sea ese. Al quinto intento mal se anula.
+  Cuenta _revisarCodigo(String usuarioOCorreo, String codigo) {
+    final c = _cuentas[usuarioOCorreo.trim().toLowerCase()], x = c == null ? null : _codigos[c.id];
+    if (c == null || x == null) throw ErrorCys('CODIGO_INCORRECTO');
+    if (DateTime.now().isAfter(x.vence)) { _codigos.remove(c.id); throw ErrorCys('CODIGO_VENCIDO'); }
+    if (x.codigo != codigo.trim().toUpperCase()) {
+      if (x.intentos + 1 >= 5) { _codigos.remove(c.id); throw ErrorCys('CODIGO_ANULADO'); }
+      _codigos[c.id] = (codigo: x.codigo, vence: x.vence, intentos: x.intentos + 1);
+      throw ErrorCys('CODIGO_INCORRECTO');
+    }
+    return c;
+  }
+
+  @override
+  Future<void> verificarCodigo(String usuarioOCorreo, String codigo) async {
+    await _espera();
+    _revisarCodigo(usuarioOCorreo, codigo);
+  }
+
+  @override
+  Future<void> cambiarClaveConCodigo(String usuarioOCorreo, String codigo, String nueva) async {
+    await _espera();
+    final c = _revisarCodigo(usuarioOCorreo, codigo);
+    if (nueva.length < 8) throw ErrorCys('CLAVE_CORTA');
+    _codigos.remove(c.id);
+    final d = await _base();
+    (d['claves'] ??= <String, dynamic>{})['${c.id}'] = nueva;
+    await _guardar();
   }
 
   /// La sesión guardada en el teléfono vuelve a valer (sin señal no se pregunta al servidor).

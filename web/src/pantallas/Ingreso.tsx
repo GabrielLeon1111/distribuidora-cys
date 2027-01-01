@@ -1,6 +1,6 @@
 // Pantalla de ingreso: a la izquierda un dibujo (camión de reparto e íconos), a la derecha usuario y contraseña.
 // En el celular queda solo el formulario con el logo arriba.
-import { useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { datos, type Cuenta } from '../datos';
 import { mensaje } from '../errores';
 
@@ -57,7 +57,8 @@ export function Ingreso({ alEntrar }: { alEntrar: (c: Cuenta, clave: string) => 
   const [enviando, setEnviando] = useState(false);
   const [ver, setVer] = useState(false);
   const [mayus, setMayus] = useState(false);
-  const [olvido, setOlvido] = useState<null | { mandado: boolean; prueba?: string }>(null);
+  const [olvido, setOlvido] = useState(false);
+  const [usuario, setUsuario] = useState('');   // el de la cuenta que recién cambió la contraseña
 
   async function entrar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -84,21 +85,21 @@ export function Ingreso({ alEntrar }: { alEntrar: (c: Cuenta, clave: string) => 
       </section>
 
       <div className="ing-lado">
-        {olvido ? <Olvido estado={olvido} cambiar={setOlvido} volver={() => { setOlvido(null); setError(''); }} /> :
-        <form className="ing-form" onSubmit={entrar} onInput={() => setError('')} noValidate>
+        {olvido ? <Olvido volver={u => { setOlvido(false); setError(''); if (u) setUsuario(u); }} /> :
+        <form key={usuario} className="ing-form" onSubmit={entrar} onInput={() => setError('')} noValidate>
           <h2>Iniciar sesión</h2>
           <p className="mut">Entrá con el usuario y la contraseña que te dio el administrador.</p>
 
           <label htmlFor="us">Usuario</label>
           <div className="ing-campo">
             <Ico d='<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>' />
-            <input id="us" name="usuario" autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus aria-invalid={!!error} />
+            <input id="us" name="usuario" autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus={!usuario} defaultValue={usuario} aria-invalid={!!error} />
           </div>
 
           <label htmlFor="co">Contraseña</label>
           <div className="ing-campo">
             <Ico d='<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>' />
-            <input id="co" name="clave" type={ver ? 'text' : 'password'} autoComplete="current-password" onKeyUp={tecla} onKeyDown={tecla} aria-invalid={!!error} />
+            <input id="co" name="clave" autoFocus={!!usuario} type={ver ? 'text' : 'password'} autoComplete="current-password" onKeyUp={tecla} onKeyDown={tecla} aria-invalid={!!error} />
             <button type="button" className="ing-ojo" aria-label={ver ? 'Ocultar contraseña' : 'Mostrar contraseña'} aria-pressed={ver} onClick={() => setVer(!ver)}>
               <Ico d={ver ? OJO_NO : OJO} />
             </button>
@@ -107,49 +108,125 @@ export function Ingreso({ alEntrar }: { alEntrar: (c: Cuenta, clave: string) => 
 
           <div className="err" role="alert">{error}</div>
           <button className="b p ing-btn" disabled={enviando}>{enviando ? <><i className="ing-gira" aria-hidden="true" />Entrando…</> : 'Entrar'}</button>
-          <button type="button" className="lk3 ing-olv" onClick={() => setOlvido({ mandado: false })}>¿Olvidaste tu contraseña?</button>
+          <button type="button" className="lk3 ing-olv" onClick={() => setOlvido(true)}>¿Olvidaste tu contraseña?</button>
         </form>}
       </div>
     </div>
   );
 }
 
-/** ¿Olvidaste tu contraseña?: manda el enlace al correo de la cuenta. Responde igual exista o no la cuenta. */
-function Olvido({ estado, cambiar, volver }: {
-  estado: { mandado: boolean; prueba?: string }; cambiar: (e: { mandado: boolean; prueba?: string }) => void; volver: () => void;
-}) {
+const OK = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
+const RELOJ = '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>';
+const CANDADO = '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>';
+
+/** ¿Olvidaste tu contraseña?: usuario o correo → código de 6 letras y números que vence en 5 minutos →
+ *  se verifica → recién entonces la contraseña nueva. Responde igual exista o no la cuenta. */
+function Olvido({ volver }: { volver: (usuario?: string) => void }) {
+  const [paso, setPaso] = useState<'pedir' | 'codigo' | 'nueva' | 'listo'>('pedir');
   const [dato, setDato] = useState('');
+  const [codigo, setCodigo] = useState('');
+  const [n1, setN1] = useState('');
+  const [n2, setN2] = useState('');
+  const [ver, setVer] = useState(false);
+  const [vence, setVence] = useState(0);
+  const [prueba, setPrueba] = useState<string | undefined>();
+  const [ahora, setAhora] = useState(Date.now());
   const [er, setEr] = useState('');
   const [enviando, setEnviando] = useState(false);
 
-  async function mandar(e: FormEvent) {
-    e.preventDefault();
+  useEffect(() => {
+    if (paso !== 'codigo' && paso !== 'nueva') return;
+    const t = setInterval(() => setAhora(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [paso]);
+  const falta = Math.max(0, Math.ceil((vence - ahora) / 1000)), vencio = falta === 0;
+
+  async function hacer(f: () => Promise<void>) {
+    setEnviando(true); setEr('');
+    try { await f(); } catch (x) { setEr(mensaje(x)); return x; } finally { setEnviando(false); }
+  }
+  async function pedir(e?: FormEvent) {
+    e?.preventDefault();
     if (!dato.trim()) return setEr('Escribí tu usuario o tu correo.');
-    setEnviando(true);
-    try { const r = await datos.recuperarClave(dato); cambiar({ mandado: true, prueba: r.enlaceDePrueba }); }
-    catch (x) { setEr(mensaje(x)); setEnviando(false); }
+    await hacer(async () => {
+      const r = await datos.recuperarClave(dato);
+      setVence(Date.parse(r.vence)); setAhora(Date.now()); setPrueba(r.codigoDePrueba); setCodigo(''); setPaso('codigo');
+    });
+  }
+  async function verificar(e: FormEvent) {
+    e.preventDefault();
+    if (codigo.length !== 6) return setEr('El código tiene 6 letras y números.');
+    if (vencio) return setEr('El código venció. Pedí uno nuevo.');
+    const x = await hacer(async () => { await datos.verificarCodigo(dato, codigo); setPaso('nueva'); });
+    if (x && (x as { codigo?: string }).codigo !== 'CODIGO_INCORRECTO') setCodigo('');
+  }
+  async function guardar(e: FormEvent) {
+    e.preventDefault();
+    if (n1.length < 8) return setEr('Usá 8 letras o números, o más.');
+    if (n1 !== n2) return setEr('Las dos contraseñas no son iguales.');
+    const x = await hacer(async () => { await datos.cambiarClaveConCodigo(dato, codigo, n1); setPaso('listo'); });
+    const c = (x as { codigo?: string } | undefined)?.codigo ?? '';
+    if (c.startsWith('CODIGO')) { setPaso('codigo'); setCodigo(''); }   // venció mientras escribía
   }
 
-  if (estado.mandado) return (
+  const reloj = <p className={`ing-vence ${vencio ? 'no' : ''}`}><Ico d={RELOJ} />{vencio ? 'El código venció' : `Vence en ${Math.floor(falta / 60)}:${String(falta % 60).padStart(2, '0')}`}</p>;
+  const boton = (t: string, tc: string) => <button className="b p ing-btn" disabled={enviando}>{enviando ? <><i className="ing-gira" aria-hidden="true" />{tc}</> : t}</button>;
+  const clave = (id: string, t: string, v: string, set: (v: string) => void, foco?: boolean) => <>
+    <label htmlFor={id}>{t}</label>
+    <div className="ing-campo">
+      <Ico d={CANDADO} />
+      <input id={id} name={id} type={ver ? 'text' : 'password'} autoComplete="new-password" autoFocus={foco} value={v} onChange={e => set(e.target.value)} aria-invalid={!!er} style={{ paddingRight: 48 }} />
+      <button type="button" className="ing-ojo" aria-label={ver ? 'Ocultar contraseña' : 'Mostrar contraseña'} aria-pressed={ver} onClick={() => setVer(!ver)}><Ico d={ver ? OJO_NO : OJO} /></button>
+    </div>
+  </>;
+
+  if (paso === 'listo') return (
     <div className="ing-form">
-      <h2>Revisá tu correo</h2>
-      <p className="mut">Si la cuenta tiene un correo cargado, te llegó un enlace para crear una contraseña nueva. Si no tiene correo, pedile al administrador una contraseña nueva.</p>
-      {estado.prueba && <p className="ing-prueba">Datos de prueba: no se manda ningún correo. <a href={estado.prueba}>Abrir el enlace</a></p>}
-      <button type="button" className="b p ing-btn" onClick={volver} autoFocus>Volver a iniciar sesión</button>
+      <span className="ing-ok"><Ico d={OK} /></span>
+      <h2>Listo</h2>
+      <p className="mut">Ya podés entrar con tu contraseña nueva. Se cerraron las sesiones que tenías abiertas en otros equipos.</p>
+      <button type="button" className="b p ing-btn" onClick={() => volver(dato.trim())} autoFocus>Iniciar sesión</button>
     </div>
   );
+  if (paso === 'nueva') return (
+    <form className="ing-form" onSubmit={guardar} onInput={() => setEr('')} noValidate>
+      <p className="ing-bien"><Ico d={OK} />Código correcto</p>
+      <h2>Contraseña nueva</h2>
+      <p className="mut">Elegí una contraseña de 8 letras o números, o más.</p>
+      {reloj}
+      {clave('n1', 'Contraseña nueva', n1, setN1, true)}
+      {clave('n2', 'Repetí la contraseña', n2, setN2)}
+      <div className="err" role="alert">{er}</div>
+      {boton('Guardar la contraseña', 'Guardando…')}
+      <button type="button" className="lk3 ing-olv" onClick={() => volver()}>Volver a iniciar sesión</button>
+    </form>
+  );
+  if (paso === 'codigo') return (
+    <form className="ing-form" onSubmit={verificar} onInput={() => setEr('')} noValidate>
+      <h2>Revisá tu correo</h2>
+      <p className="mut">Si la cuenta tiene un correo cargado, te llegó un código de 6 letras y números. Si no tiene correo, pedile al administrador una contraseña nueva.</p>
+      {reloj}
+      {prueba && <p className="ing-prueba">Datos de prueba: no se manda ningún correo. El código es <b>{prueba}</b>.</p>}
+      <label htmlFor="cod">Código</label>
+      <input id="cod" className="ing-cod" maxLength={6} autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} autoFocus placeholder="······"
+        value={codigo} onChange={e => setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} aria-invalid={!!er} />
+      <div className="err" role="alert">{er}</div>
+      {boton('Verificar código', 'Verificando…')}
+      <p className="ing-otro"><button type="button" className="lk3" disabled={enviando} onClick={() => void pedir()}>Mandar otro código</button> · <button type="button" className="lk3" onClick={() => volver()}>Volver</button></p>
+    </form>
+  );
   return (
-    <form className="ing-form" onSubmit={mandar} onInput={() => setEr('')} noValidate>
+    <form className="ing-form" onSubmit={pedir} onInput={() => setEr('')} noValidate>
       <h2>¿Olvidaste tu contraseña?</h2>
-      <p className="mut">Escribí tu usuario o tu correo. Te mandamos un enlace para crear una nueva.</p>
+      <p className="mut">Escribí tu usuario o tu correo. Te mandamos un código para crear una nueva.</p>
       <label htmlFor="ol">Usuario o correo</label>
       <div className="ing-campo">
         <Ico d='<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>' />
         <input id="ol" autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus value={dato} onChange={e => setDato(e.target.value)} aria-invalid={!!er} />
       </div>
       <div className="err" role="alert">{er}</div>
-      <button className="b p ing-btn" disabled={enviando}>{enviando ? <><i className="ing-gira" aria-hidden="true" />Mandando…</> : 'Mandar enlace'}</button>
-      <button type="button" className="lk3 ing-olv" onClick={volver}>Volver a iniciar sesión</button>
+      {boton('Mandar el código', 'Mandando…')}
+      <button type="button" className="lk3 ing-olv" onClick={() => volver()}>Volver a iniciar sesión</button>
     </form>
   );
 }

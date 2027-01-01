@@ -25,6 +25,13 @@ class C {
   static const borradorBorde = Color(0xFFF0C36A);
   static const borradorFondo = Color(0xFFFFFAF0);
 
+  /// Ingreso: los colores de los íconos que flotan (los de los gráficos de la web) y del camión.
+  static const flotan = [Color(0xFF338CED), Color(0xFFE76624), Color(0xFF00A888), Color(0xFFD28E05), Color(0xFFE24D8B), Color(0xFF0AAC23), Color(0xFF9887EF), Color(0xFFEB6263)];
+  static const camion = Color(0xFF2F6FD6), camionTecho = Color(0xFF4A86E8), camionBase = Color(0xFF2559B5), cabina = Color(0xFF1F4FA8),
+      vidrio = Color(0xFFA9C8FF), chasis = Color(0xFF183F87), rueda = Color(0xFF14161C), llanta = Color(0xFFC9D2E3), luz = Color(0xFFFFD36B),
+      velocidad = Color(0xFFA3BDF5), brillo = Color(0xFF24488F);
+  static const cajas = [Color(0xFFC98A4B), Color(0xFFDBA266), Color(0xFFE9C08F), Color(0xFFD39653), Color(0xFFE3AD72), Color(0xFFEFC997), Color(0xFFB87A3E), Color(0xFFE0B27E)];
+
   /// Etiquetas .t0 a .t4: fondo y letra.
   static const etiquetas = [
     (Color(0xFFEAEBEE), mut),

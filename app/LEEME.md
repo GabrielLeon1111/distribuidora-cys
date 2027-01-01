@@ -5,6 +5,7 @@ teléfono y se envía solo cuando vuelve (o con el botón amarillo *Sincronizar*
 
 | | |
 |---|---|
+| <img src="capturas/01_ingreso.png" width="220"> | <img src="capturas/09_clave_nueva.png" width="220"> |
 | <img src="capturas/02_inicio_sin_senal.png" width="220"> | <img src="capturas/03_productos_y_formas.png" width="220"> |
 | <img src="capturas/05_guardado_sin_senal.png" width="220"> | <img src="capturas/06_enviado_al_volver.png" width="220"> |
 
@@ -19,6 +20,9 @@ teléfono y se envía solo cuando vuelve (o con el botón amarillo *Sincronizar*
   marcado *No se envió* hasta corregirlo; un pedido de un cliente con error espera a ese cliente.
 - Ve sus clientes y los que no tienen vendedor. Sin el permiso *cargar clientes nuevos* no puede
   darlos de alta; sin *ver su comisión* no ve el recuadro de comisión.
+- ¿Olvidaste tu contraseña?: llega al correo un código de 6 letras y números que vence en 5 minutos.
+  Primero se verifica el código y recién entonces pide la contraseña nueva. Sirve una sola vez,
+  al quinto intento mal se anula y pedir otro anula el anterior.
 - La sesión se guarda en el almacén seguro del teléfono; lo demás, en el teléfono, y se borra al salir.
 
 ## Estructura
@@ -41,7 +45,7 @@ test/vendedor_test.dart      sin señal, orden de envío, choque con el depósit
 ```powershell
 flutter pub get
 flutter analyze      # 0 avisos
-flutter test         # 10 pruebas
+flutter test         # 11 pruebas
 flutter build apk --release
 ```
 
@@ -52,4 +56,7 @@ Cuentas de prueba: `marcos` / `prueba` y `sofia` / `prueba` (a Sofía le quitaro
 - `ServidorSupabase`: el mismo `Servidor` con `supabase_flutter` y la clave pública, llamando a
   `guardar_pedido`, `cancelar_pedido`, `mi_comision`, `lista_productos`, `lista_clientes` y
   `lista_pedidos`; el alta de clientes va directo a la tabla (RLS con el permiso `crear_cliente`).
+- En el servidor, el código para la contraseña nueva: una tabla con el código cifrado, su vencimiento
+  y los intentos, y la Edge Function `cuentas` que lo manda por correo, lo verifica y cambia la
+  contraseña (`recuperarClave`, `verificarCodigo`, `cambiarClaveConCodigo`). La web usa lo mismo.
 - Sin señal el pedido no tiene número hasta enviarse: la app muestra *Sin enviar* en su lugar.

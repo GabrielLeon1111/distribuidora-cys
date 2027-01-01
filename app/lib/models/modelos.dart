@@ -13,6 +13,14 @@ class ErrorCys implements Exception {
 /// No hubo señal: lo que se mandaba queda guardado para después.
 class SinSenal implements Exception {}
 
+/// Código para crear una contraseña nueva: se manda al correo y vence a los 5 minutos.
+/// codigoDePrueba: solo con los datos de prueba, que no mandan correos.
+class CodigoEnviado {
+  CodigoEnviado({required this.vence, this.codigoDePrueba});
+  final DateTime vence;
+  final String? codigoDePrueba;
+}
+
 class Cuenta {
   Cuenta({required this.id, required this.nombre, required this.usuario, this.quitados = const []});
   final int id;

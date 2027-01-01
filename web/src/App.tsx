@@ -4,7 +4,7 @@ import { Marco } from './marco/Marco';
 import { INICIO, MODULO, PUEDE_VER, TITULOS } from './marco/menu';
 import { useVista } from './marco/usos';
 import { Ingreso } from './pantallas/Ingreso';
-import { ClaveConEnlace, CrearClave } from './pantallas/CrearClave';
+import { CrearClave } from './pantallas/CrearClave';
 import { Pendiente, SinAcceso } from './pantallas/Pendiente';
 import { Caja } from './caja/Caja';
 import { Cobros, Devoluciones, Facturar } from './caja/Cobrar';
@@ -28,7 +28,6 @@ export function App() {
   const [contadores, setContadores] = useState<Contadores | null>(null);
   const [caja, setCaja] = useState<{ abierta: number | null; proxima: number } | null>(null);
   const [pedida, irA] = useVista();
-  const [enlace, setEnlace] = useState(() => datos.hayEnlace());   // se abrió el enlace del correo
 
   useEffect(() => { datos.sesion().then(setCuenta, () => setCuenta(null)); }, []);
   useEffect(() => {
@@ -42,17 +41,6 @@ export function App() {
     if (cuenta && !cuenta.debeCambiarClave) void datos.contadores(cuenta.rol).then(setContadores);
   }, [pedida]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    const f = () => setEnlace(datos.hayEnlace());
-    addEventListener('hashchange', f);
-    return () => removeEventListener('hashchange', f);
-  }, []);
-
-  if (enlace) return <ClaveConEnlace listo={() => {
-    history.replaceState(null, '', location.pathname + location.search);
-    setEnlace(false);
-    void datos.salir().then(() => setCuenta(null));
-  }} />;
   if (cuenta === undefined) return null;
   if (!cuenta) return <Ingreso alEntrar={(c, clave) => { setProvisoria(c.debeCambiarClave ? clave : ''); setCuenta(c); }} />;
 

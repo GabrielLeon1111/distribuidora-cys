@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:cys_vendedor/models/modelos.dart';
 import 'package:cys_vendedor/providers/vendedor.dart';
 import 'package:cys_vendedor/repositories/servidor_prueba.dart';
@@ -180,5 +182,38 @@ void main() {
     expect(v.cuenta!.puede('ver_comision'), isFalse);
     expect(v.comision, isNull);
   });
-}
 
+  test('código para una contraseña nueva: 6 letras y números, un solo uso, 5 intentos', () async {
+    final r = Random(3);
+    for (var i = 0; i < 200; i++) {
+      final c = ServidorPrueba.codigoNuevo(r);
+      expect(c, matches(RegExp(r'^[A-HJKMNP-Z2-9]{6}$')));
+      expect(c, matches(RegExp('[A-Z]')));
+      expect(c, matches(RegExp('[0-9]')));
+    }
+    final s = SenalFalsa(), v = Vendedor(senal: s);
+    await v.iniciar();
+    Future<ErrorCys?> err(Future<void> f) async { try { await f; return null; } on ErrorCys catch (e) { return e; } }
+    final e1 = await v.recuperarClave('marcos');
+    expect(e1.vence.difference(DateTime.now()).inSeconds, inInclusiveRange(290, 300));
+    final e2 = await v.recuperarClave('marcos@ejemplo.com');
+    expect((await err(v.cambiarClaveConCodigo('marcos', e1.codigoDePrueba!, 'nuevaclave')))?.codigo, e1.codigoDePrueba == e2.codigoDePrueba ? null : 'CODIGO_INCORRECTO');
+    expect((await err(v.verificarCodigo('marcos', 'AAAA22')))?.codigo, 'CODIGO_INCORRECTO');
+    await v.verificarCodigo('marcos', e2.codigoDePrueba!);   // verificar no lo gasta
+    expect((await err(v.cambiarClaveConCodigo('marcos', e2.codigoDePrueba!, 'corta')))?.codigo, 'CLAVE_CORTA');
+    await v.cambiarClaveConCodigo('marcos', e2.codigoDePrueba!.toLowerCase(), 'nuevaclave');
+    expect((await err(v.cambiarClaveConCodigo('marcos', e2.codigoDePrueba!, 'otraclave1')))?.codigo, 'CODIGO_INCORRECTO');
+    expect((await err(v.entrar('marcos', 'prueba')))?.codigo, 'DATOS_INCORRECTOS');
+    await v.entrar('marcos', 'nuevaclave');
+    expect(v.cuenta?.usuario, 'marcos');
+    // cuenta que no existe: contesta igual, sin código
+    expect((await v.recuperarClave('nadie')).codigoDePrueba, isNull);
+    // cinco intentos mal anulan el código
+    final e3 = await v.recuperarClave('sofia');
+    for (var i = 0; i < 4; i++) {
+      expect((await err(v.verificarCodigo('sofia', 'ZZZZ22')))?.codigo, 'CODIGO_INCORRECTO');
+    }
+    expect((await err(v.verificarCodigo('sofia', 'ZZZZ22')))?.codigo, 'CODIGO_ANULADO');
+    expect((await err(v.cambiarClaveConCodigo('sofia', e3.codigoDePrueba!, 'nuevaclave')))?.codigo, 'CODIGO_INCORRECTO');
+  });
+}

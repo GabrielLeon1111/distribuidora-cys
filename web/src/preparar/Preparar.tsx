@@ -36,6 +36,9 @@ const hojaDe = (x: PedidoPrep): Hoja => {
 };
 const Vacio = ({ t }: { t: string }) => <div className="vac" style={{ border: 0 }}><b>{t}</b></div>;
 
+type Filtro = 'todos' | 'juntar' | 'listos' | 'faltan';
+const FIL: [Filtro, string][] = [['todos', 'Todos'], ['juntar', 'Por juntar'], ['listos', 'Listos'], ['faltan', 'Con faltante']];
+const enFiltro = (l: LineaPedido, f: Filtro) => f === 'todos' || (f === 'juntar' ? l.preparada === null : f === 'listos' ? l.preparada === l.cantidad : l.preparada !== null && l.preparada < l.cantidad);
 type Dlg = { k: 'aviso'; t: string; x: ReactNode } | { k: 'hoja'; id: string | null } | { k: 'conf' } | { k: 'ver'; pid: number };
 
 export function Preparar({ cuenta, alCambiar }: { cuenta: Cuenta; alCambiar: () => void }) {
@@ -44,6 +47,8 @@ export function Preparar({ cuenta, alCambiar }: { cuenta: Cuenta; alCambiar: () 
   const [pid, setPid] = useState<string | null>(null);
   const [pq, setPq] = useState('');
   const [gq, setGq] = useState('');
+  const [pfil, setPfil] = useState<Filtro>('todos');
+  const [pcat, setPcat] = useState('');
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const ref = useRef<PedidoPrep[]>([]);
   const cola = useRef<Promise<unknown>>(Promise.resolve());
@@ -135,7 +140,8 @@ export function Preparar({ cuenta, alCambiar }: { cuenta: Cuenta; alCambiar: () 
   const p = peds.find(x => x.id === pid);
   const pendientesP = peds.filter(x => !confirmado(x)), confirmados = peds.filter(confirmado);
   const barras = (id: number) => prods.find(x => x.id === id)?.barras ?? '';
-  const abrir = (id: string | null) => { setPid(id); setPq(''); };
+  const abrir = (id: string | null) => { setPid(id); setPq(''); setPfil('todos'); setPcat(''); };
+  const catDe = (id: number) => prods.find(x => x.id === id)?.categoria ?? '';
 
   const Item = ({ x }: { x: PedidoPrep }) =>
     <button className={`pd ${x.id === pid ? 'on' : ''}`} onClick={() => abrir(x.id)}>
@@ -172,10 +178,15 @@ export function Preparar({ cuenta, alCambiar }: { cuenta: Cuenta; alCambiar: () 
     const f = norm(pq).trim();
     const l = x.items.map((l, i) => {
       if (f && !norm(l.codigo + ' ' + l.producto + ' ' + barras(l.productoId)).includes(f)) return null;
+      if (!enFiltro(l, pfil) || (pcat && catDe(l.productoId) !== pcat)) return null;
+      const listo = l.preparada === l.cantidad;
       const t: [string, number] = l.preparada === null ? ['Sin revisar', 0] : l.preparada === l.cantidad ? ['Completo', 2]
         : l.preparada ? ['Faltan ' + (l.cantidad - l.preparada), 3] : [nomMotivo(l.motivo), 4];
       return <div key={l.id} className="li">
-        <div className="pf"><Mini l={l} /><div><b>{l.producto}</b><small>{l.codigo}</small>{l.detalle && <small style={{ color: 'var(--ink)' }}>Detalle: {l.detalle}</small>}</div></div>
+        <div className="pf">
+          <button type="button" className={`chk ${listo ? 'on' : ''}`} role="checkbox" aria-checked={listo} aria-label={`${l.producto}: ya lo tengo`}
+            onClick={() => listo ? guardar(x.id, [{ l, q: null, mo: null }]) : (pon(i, l.cantidad), pfin())} />
+          <Mini l={l} /><div><b>{l.producto}</b><small>{l.codigo}</small>{l.detalle && <small style={{ color: 'var(--ink)' }}>Detalle: {l.detalle}</small>}</div></div>
         <div className="pi"><small>Pidió</small><b>{cuan(l, l.cantidad)}</b>{l.forma && <small>de {l.unidades}</small>}</div>
         <div className="stp">
           <button className="b" aria-label="Restar uno" onClick={() => pon(i, (l.preparada ?? 0) - 1)}>−</button>
@@ -197,7 +208,8 @@ export function Preparar({ cuenta, alCambiar }: { cuenta: Cuenta; alCambiar: () 
             {MF.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></div>}
       </div>;
     }).filter(Boolean);
-    return l.length ? l : <p className="mut" style={{ padding: '14px 0' }}>Este pedido no tiene ese producto.</p>;
+    return l.length ? l : <p className="mut" style={{ padding: '14px 0' }}>{f ? 'Este pedido no tiene ese producto.'
+      : pfil === 'juntar' && !pcat ? 'Ya revisaste todo. Falta confirmar el pedido.' : 'No hay productos con ese filtro.'}</p>;
   };
 
   const cab = (x: PedidoPrep) => <>
@@ -209,11 +221,20 @@ export function Preparar({ cuenta, alCambiar }: { cuenta: Cuenta; alCambiar: () 
   let det: ReactNode = <Vacio t="Elegí un pedido de la lista" />;
   if (p && !confirmado(p)) {
     const n = p.items.filter(l => l.preparada !== null).length, F = p.items.length - n;
+    const cats = [...new Set(p.items.map(l => catDe(l.productoId)).filter(Boolean))].sort();
     det = <>{cab(p)}
       <div className="row" style={{ marginBottom: 10 }}>
         <input id="pbus" placeholder="Buscar el producto que falta" aria-label="Buscar en este pedido" autoComplete="off" value={pq}
           onChange={e => setPq(e.target.value)} style={{ flex: '1 1 220px', width: 'auto' }} />
         <button className="b" onClick={() => setDlg({ k: 'hoja', id: p.id })}>Hoja para juntar</button>
+      </div>
+      <div className="avz" role="progressbar" aria-label="Revisados" aria-valuemin={0} aria-valuemax={p.items.length} aria-valuenow={n}>
+        <i style={{ width: `${p.items.length ? n / p.items.length * 100 : 0}%` }} /></div>
+      <div className="fil pfil">
+        {FIL.map(([k, t]) => <button key={k} className={`b ${pfil === k ? 'on' : ''}`} aria-pressed={pfil === k} onClick={() => setPfil(k)}>
+          {t} <small>{p.items.filter(l => enFiltro(l, k)).length}</small></button>)}
+        {cats.length > 1 && <select aria-label="Categoría" value={pcat} onChange={e => setPcat(e.target.value)}>
+          <option value="">Todas las categorías</option>{cats.map(c => <option key={c}>{c}</option>)}</select>}
       </div>
       <div id="pl">{plin(p)}</div>
       <div className="row" style={{ borderTop: '1px solid var(--lin2)', paddingTop: 14 }}>

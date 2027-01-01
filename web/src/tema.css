@@ -378,3 +378,13 @@ dialog.modal[open]::backdrop{animation:modal-fondo .18s ease-out}
   .hp-imp .hped tr{break-inside:avoid}
   .hp-imp th{background:#f0f1f3!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+/* preparar en pantalla: casilla "ya lo tengo", barra de avance y filtros */
+.chk{flex:none;width:30px;height:30px;border:2px solid var(--mu2,#9a9ea7);border-radius:8px;background:var(--card);cursor:pointer;display:grid;place-items:center;padding:0}
+.chk:hover{border-color:var(--pos,#16a34a)}
+.chk.on{background:var(--pos,#16a34a);border-color:var(--pos,#16a34a)}
+.chk.on::after{content:'';width:8px;height:14px;border:solid #fff;border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
+.li:has(.chk.on) .pf b{text-decoration:line-through;text-decoration-color:var(--mut);color:var(--mut)}
+.avz{height:6px;border-radius:99px;background:var(--lin2);overflow:hidden;margin:2px 0 12px}.avz i{display:block;height:100%;background:var(--pos,#16a34a);transition:width .25s}
+.pfil .b small{margin-left:6px;opacity:.75}.pfil select{margin-left:auto}
+@media(max-width:820px){.pfil{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.pfil .b,.pfil select{flex:none}}
+@media(prefers-reduced-motion:reduce){.avz i{transition:none}}

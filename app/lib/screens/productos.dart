@@ -24,10 +24,9 @@ class _ProductosState extends State<Productos> {
 
   Producto? _producto(Vendedor v, int id) => v.productos.where((p) => p.id == id).firstOrNull;
 
-  /// Como en AM: se abre el buscador; al elegir un producto, su hoja (forma, cantidad y detalle).
+  /// Como en AM: se abre el buscador y queda abierto mientras se agregan productos.
   Future<void> _agregar() async {
-    final p = await hoja<Producto>(context, conTeclado: true, builder: (_) => const _Buscador());
-    if (p != null && mounted) await hojaForma(context, p, p.formas.isNotEmpty ? p.formas.first.id : null);
+    await hoja<void>(context, conTeclado: true, builder: (_) => const _Buscador());
   }
 
   @override
@@ -142,6 +141,20 @@ class _Buscador extends StatefulWidget {
 class _BuscadorState extends State<_Buscador> {
   String _q = '';
   String? _cat;
+  final _bus = TextEditingController();
+
+  @override
+  void dispose() {
+    _bus.dispose();
+    super.dispose();
+  }
+
+  /// La hoja del producto se abre encima; al volver, el panel sigue abierto y la búsqueda queda limpia para el próximo.
+  Future<void> _elegir(Producto p) async {
+    final l = context.read<Vendedor>().actual?.items.where((x) => x.productoId == p.id).firstOrNull;
+    await hojaForma(context, p, l?.formaId ?? (p.formas.isNotEmpty && l == null ? p.formas.first.id : null));
+    if (mounted && _q.isNotEmpty) setState(() { _q = ''; _bus.clear(); });
+  }
 
   /// Primero el código exacto, después lo que empieza igual; lo agotado al final.
   List<Producto> _lista(Vendedor v) {
@@ -176,9 +189,14 @@ class _BuscadorState extends State<_Buscador> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: TextField(
+              controller: _bus,
               autofocus: true,
               textInputAction: TextInputAction.search,
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.search, color: C.mu2), hintText: 'Código o primeras letras'),
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search, color: C.mu2),
+                hintText: 'Código o primeras letras',
+                suffixIcon: _q.isEmpty ? null : IconButton(tooltip: 'Borrar la búsqueda', icon: const Icon(Icons.close, color: C.mu2), onPressed: () => setState(() { _q = ''; _bus.clear(); })),
+              ),
               onChanged: (t) => setState(() => _q = t),
             ),
           ),
@@ -210,20 +228,38 @@ class _BuscadorState extends State<_Buscador> {
                     itemCount: l.length,
                     separatorBuilder: (_, _) => const Divider(height: 1, indent: 16, endIndent: 16, color: C.lin2),
                     itemBuilder: (_, i) {
-                      final p = l[i], ya = v.actual?.items.any((x) => x.productoId == p.id) ?? false;
+                      final p = l[i], mias = v.actual?.items.where((x) => x.productoId == p.id).toList() ?? const <Linea>[], ya = mias.isNotEmpty;
                       return ListTile(
                         title: Text(p.nombre, style: TextStyle(fontWeight: ya ? FontWeight.w700 : FontWeight.w400)),
                         subtitle: Text([
                           'Cód. ${p.codigo}',
                           gs(p.precio),
                           for (final f in p.formas) '${may(f.nombre)} ${gs(f.precio)}',
-                          if (ya) 'Ya está en el pedido',
+                          if (ya) 'En el pedido: ${mias.map((x) => '${x.cantidad} ${plu(x.formaNombre ?? p.unidad, x.cantidad)}').join(' + ')}',
                         ].join(' · '), style: tChico),
                         trailing: _Stock(p.libre, p.unidad),
-                        onTap: () => Navigator.pop(context, p),
+                        onTap: () => _elegir(p),
                       );
                     },
                   ),
+          ),
+          Container(
+            decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            child: Row(children: [
+              Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text('${v.actual?.items.length ?? 0} producto${v.actual?.items.length == 1 ? '' : 's'}', style: tChico),
+                Text(gs(v.actual?.total ?? 0), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+              ]),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  child: const Text('Listo'),
+                ),
+              ),
+            ]),
           ),
         ]),
       ),

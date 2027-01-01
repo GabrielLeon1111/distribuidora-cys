@@ -17,7 +17,7 @@ class Productos extends StatefulWidget {
 }
 
 class _ProductosState extends State<Productos> {
-  String _q = '', _cat = '';
+  String _q = '';
   final _bus = TextEditingController();
 
   void _salir() {
@@ -28,7 +28,7 @@ class _ProductosState extends State<Productos> {
   /// Lo que coincide: primero el código exacto, después lo que empieza igual; lo agotado al final.
   List<Producto> _lista(Vendedor v) {
     final f = norm(_q.trim());
-    if (f.isEmpty) return v.productos.where((p) => _cat.isEmpty || p.categoria == _cat).take(60).toList();
+    if (f.isEmpty) return const [];
     final w = f.split(RegExp(r'\s+'));
     int pt(Producto p) {
       if (norm(p.codigo) == f) return 0;
@@ -61,41 +61,32 @@ class _ProductosState extends State<Productos> {
           Cabecera(c?.nombre ?? '', sub: b.pedidoId != null ? 'Editando el pedido N° ${b.numero ?? ''}' : 'Pedido nuevo', volver: _salir),
           Expanded(
             child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 18), children: [
-              TextField(controller: _bus, decoration: const InputDecoration(hintText: 'Buscar producto o código'), onChanged: (t) => setState(() => _q = t)),
+              TextField(
+                controller: _bus,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Buscar producto o código',
+                  prefixIcon: const Icon(Icons.search, color: C.mu2),
+                  suffixIcon: _q.isEmpty ? null : IconButton(tooltip: 'Borrar la búsqueda', icon: const Icon(Icons.close, color: C.mu2), onPressed: () => setState(() { _q = ''; _bus.clear(); })),
+                ),
+                onChanged: (t) => setState(() => _q = t),
+              ),
               if (u != null && b.items.isEmpty)
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton(onPressed: () => v.repetir(u), child: Text('Repetir su último pedido (${u.items.length} producto${u.items.length == 1 ? '' : 's'})')),
                 ),
-              const SizedBox(height: 6),
-              SizedBox(
-                height: 36,
-                child: ListView(scrollDirection: Axis.horizontal, children: [
-                  for (final x in ['', ...v.categorias])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 2),
-                      child: TextButton(
-                        onPressed: () => setState(() { _cat = x; _q = ''; _bus.clear(); }),
-                        style: TextButton.styleFrom(
-                          backgroundColor: _cat == x ? C.pan : null,
-                          foregroundColor: _cat == x ? Colors.white : C.ink,
-                          padding: const EdgeInsets.symmetric(horizontal: 11),
-                          shape: const StadiumBorder(),
-                          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                        ),
-                        child: Text(x.isEmpty ? 'Todos' : x),
-                      ),
-                    ),
-                ]),
-              ),
               const SizedBox(height: 10),
-              Container(
-                decoration: BoxDecoration(color: C.card, border: Border.all(color: C.line), borderRadius: BorderRadius.circular(12)),
-                clipBehavior: Clip.antiAlias,
-                child: l.isEmpty
-                    ? const Padding(padding: EdgeInsets.all(12), child: Text('No hay productos con ese nombre.', style: tMut))
-                    : Column(children: [for (var i = 0; i < l.length; i++) _Fila(l[i], primero: i == 0)]),
-              ),
+              if (_q.trim().isEmpty)
+                _AbrirCatalogo(total: v.productos.length, alTocar: () => catalogo(context))
+              else
+                Container(
+                  decoration: BoxDecoration(color: C.card, border: Border.all(color: C.line), borderRadius: BorderRadius.circular(12)),
+                  clipBehavior: Clip.antiAlias,
+                  child: l.isEmpty
+                      ? const Padding(padding: EdgeInsets.all(12), child: Text('No hay productos con ese nombre.', style: tMut))
+                      : Column(children: [for (var i = 0; i < l.length; i++) _Fila(l[i], primero: i == 0)]),
+                ),
             ]),
           ),
           Container(
@@ -118,6 +109,144 @@ class _ProductosState extends State<Productos> {
           ),
         ]),
       ),
+    );
+  }
+}
+
+/// Botón que abre la lista de todos los productos, para cuando no se sabe el nombre ni el código.
+class _AbrirCatalogo extends StatelessWidget {
+  const _AbrirCatalogo({required this.total, required this.alTocar});
+  final int total;
+  final VoidCallback alTocar;
+  @override
+  Widget build(BuildContext context) => Material(
+        color: C.card,
+        shape: RoundedRectangleBorder(side: const BorderSide(color: C.line), borderRadius: BorderRadius.circular(12)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: alTocar,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+            child: Row(children: [
+              Container(width: 40, height: 40, decoration: BoxDecoration(color: C.sub, borderRadius: BorderRadius.circular(10)),
+                  child: const Icon(Icons.view_list_outlined, color: C.lnk)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Ver todos los productos', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
+                  Text('$total productos · para elegir bajando o por categoría', style: tChico),
+                ]),
+              ),
+              const Icon(Icons.keyboard_arrow_up, color: C.mu2),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// Todos los productos en una hoja que sube desde abajo: se baja con el dedo o se filtra por categoría.
+Future<void> catalogo(BuildContext context) => hoja<void>(context, conTeclado: true, builder: (_) => const _Catalogo());
+
+class _Catalogo extends StatefulWidget {
+  const _Catalogo();
+  @override
+  State<_Catalogo> createState() => _CatalogoState();
+}
+
+class _CatalogoState extends State<_Catalogo> {
+  String _cat = '';
+  final _filtro = TextEditingController(text: _todas);
+  final _foco = FocusNode();
+  static const _todas = 'Todas las categorías';
+
+  @override
+  void initState() {
+    super.initState();
+    // Al tocar el filtro queda vacío para escribir; al salir vuelve a mostrar la categoría elegida
+    _foco.addListener(() {
+      if (_foco.hasFocus) { _filtro.clear(); } else { _filtro.text = _cat.isEmpty ? _todas : _cat; }
+    });
+  }
+
+  @override
+  void dispose() {
+    _filtro.dispose();
+    _foco.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = context.watch<Vendedor>(), b = v.actual;
+    if (b == null) return const SizedBox.shrink();
+    final l = v.productos.where((p) => _cat.isEmpty || p.categoria == _cat).toList(), n = b.items.length;
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: .92,
+      minChildSize: .5,
+      maxChildSize: .92,
+      builder: (context, scroll) => Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: Row(children: [
+            const Expanded(child: Text('Todos los productos', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700))),
+            Text('${l.length}', style: tMut),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: LayoutBuilder(
+            builder: (context, c) => DropdownMenu<String>(
+              controller: _filtro,
+              focusNode: _foco,
+              width: c.maxWidth,
+              enableFilter: true,
+              requestFocusOnTap: true,
+              menuHeight: 320,
+              leadingIcon: const Icon(Icons.filter_list, color: C.mu2),
+              label: const Text('Categoría'),
+              hintText: 'Escribí para buscar una categoría',
+              onSelected: (x) {
+                setState(() => _cat = x ?? '');
+                _foco.unfocus();
+              },
+              dropdownMenuEntries: [
+                const DropdownMenuEntry(value: '', label: _todas),
+                for (final x in v.categorias) DropdownMenuEntry(value: x, label: x),
+              ],
+            ),
+          ),
+        ),
+        const Divider(height: 1, color: C.line),
+        Expanded(
+          child: l.isEmpty
+              ? const Center(child: Text('No hay productos en esa categoría.', style: tMut))
+              : ListView.builder(
+                  controller: scroll,
+                  padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+                  itemCount: l.length,
+                  itemBuilder: (_, i) => _Fila(l[i], primero: i == 0),
+                ),
+        ),
+        Container(
+          decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: Row(children: [
+            Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text('$n producto${n == 1 ? '' : 's'}', style: tChico),
+              Text(gs(b.total), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+            ]),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton(
+                onPressed: () => Navigator.pop(context),
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                child: const Text('Listo'),
+              ),
+            ),
+          ]),
+        ),
+      ]),
     );
   }
 }

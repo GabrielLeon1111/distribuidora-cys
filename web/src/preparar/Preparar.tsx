@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { datos, type Cuenta, type LineaPedido, type MotivoFalta, type PedidoPrep, type Producto } from '../datos';
 import { mensaje } from '../errores';
 import { Modal } from '../marco/Modal';
+import { VistaImpresion, type Hoja } from '../marco/Imprimir';
 import { foto } from '../caja/fotos';
 import { gs, norm, plu } from '../caja/util';
 
@@ -26,6 +27,13 @@ const Foto = ({ codigo, nombre, f }: { codigo: string; nombre: string; f: string
   <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: foto({ c: codigo, n: nombre, foto: f }) }} />;
 const Par = ({ t, v, c }: { t: ReactNode; v: ReactNode; c?: string }) =>
   <div className="par" style={c ? { fontWeight: 700, fontSize: 17 } : undefined}><span>{t}</span><b className={c || ''}>{v}</b></div>;
+/** Hoja para imprimir: sin precios; si ya se confirmó y salió algo, lo que se juntó. */
+const hojaDe = (x: PedidoPrep): Hoja => {
+  const salio = confirmado(x) && x.items.some(l => (l.preparada ?? 0) > 0);
+  return { numero: x.numero, cliente: x.cliente, vendedor: x.vendedor, cuando: x.hora, nota: x.nota,
+  lineas: x.items.filter(l => !salio || (l.preparada ?? 0) > 0)
+    .map(l => ({ cantidad: salio ? l.preparada ?? 0 : l.cantidad, forma: l.forma, unidades: l.unidades, producto: l.producto, codigo: l.codigo, detalle: l.detalle })) };
+};
 const Vacio = ({ t }: { t: string }) => <div className="vac" style={{ border: 0 }}><b>{t}</b></div>;
 
 type Dlg = { k: 'aviso'; t: string; x: ReactNode } | { k: 'hoja'; id: string | null } | { k: 'conf' } | { k: 'ver'; pid: number };
@@ -220,7 +228,7 @@ export function Preparar({ cuenta, alCambiar }: { cuenta: Cuenta; alCambiar: () 
           <td>{l.producto}<Sub l={l} /></td><td className="n">{l.cantidad}</td><td className="n"><b>{va}</b></td>
           <td className="n" style={falta > 0 ? { color: 'var(--neg)', fontWeight: 700 } : undefined}>{falta || '—'}</td>
           <td className="n cod">{gs(l.precio)}</td><td className="n">{gs(l.precio * va)}</td></tr>; })}</tbody></table>
-      <div className="pie"><button className="b" onClick={reabrir}>Volver a preparar</button></div></>;
+      <div className="pie"><button className="b" onClick={() => setDlg({ k: 'hoja', id: p.id })}>Imprimir</button><button className="b" onClick={reabrir}>Volver a preparar</button></div></>;
   }
 
   return <>
@@ -233,26 +241,20 @@ export function Preparar({ cuenta, alCambiar }: { cuenta: Cuenta; alCambiar: () 
       <div className="card det">{det}</div>
     </div>
     <Modal abierto={!!dlg} alCerrar={() => setDlg(null)} clase={dlg?.k === 'ver' ? 'ancho' : ''} clave={dlg ? dlg.k + ('t' in dlg ? dlg.t : '') : ''}>
-      {dlg && <Ventana dlg={dlg} p={p} porP={pendientesP} prods={prods} cerrar={() => setDlg(null)} confsi={confsi} />}
+      {dlg && <Ventana dlg={dlg} p={p} porP={pendientesP} todos={peds} prods={prods} cerrar={() => setDlg(null)} confsi={confsi} />}
     </Modal>
   </>;
 }
 
-function Ventana({ dlg, p, porP, prods, cerrar, confsi }: {
-  dlg: Dlg; p: PedidoPrep | undefined; porP: PedidoPrep[]; prods: Producto[]; cerrar: () => void; confsi: () => void;
+function Ventana({ dlg, p, porP, todos, prods, cerrar, confsi }: {
+  dlg: Dlg; p: PedidoPrep | undefined; porP: PedidoPrep[]; todos: PedidoPrep[]; prods: Producto[]; cerrar: () => void; confsi: () => void;
 }) {
   switch (dlg.k) {
     case 'aviso':
       return <><h2>{dlg.t}</h2><p>{dlg.x}</p><div className="pie"><button className="b p" data-af="" onClick={cerrar}>Entendido</button></div></>;
     case 'hoja':
-      return <><h2>Hoja para juntar</h2><p className="mut">Vista previa de cómo sale impresa.</p>
-        {porP.filter(x => !dlg.id || x.id === dlg.id).map(x => <div key={x.id} className="hoja">
-          <div className="par"><b>{x.cliente}</b><span>Pedido N° {x.numero}</span></div>
-          <small>Vendedor: {x.vendedor}{x.nota ? ' · Nota: ' + x.nota : ''}</small>
-          <table style={{ marginTop: 6 }}><tbody>{x.items.map(l => <tr key={l.id}>
-            <td style={{ width: 30 }}><i className="cua" /></td><td className="n" style={{ width: 44 }}><b>{l.cantidad}</b></td><td>{l.producto}<Sub l={l} /></td>
-          </tr>)}</tbody></table></div>)}
-        <div className="pie"><button className="b p" data-af="" onClick={cerrar}>Cerrar</button></div></>;
+      return <VistaImpresion titulo={dlg.id ? 'Hoja para juntar' : 'Hoja para juntar todos'} cerrar={cerrar}
+        hojas={(dlg.id ? todos.filter(x => x.id === dlg.id) : porP).map(hojaDe)} />;
     case 'conf': {
       if (!p) return null;
       const R = res(p);

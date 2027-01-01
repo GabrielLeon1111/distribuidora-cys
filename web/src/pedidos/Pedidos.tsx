@@ -5,6 +5,7 @@ import { datos, type EstadoPedido, type PedidoAdm, type PedidoAdmVer } from '../
 import { mensaje } from '../errores';
 import { Modal } from '../marco/Modal';
 import { Badge } from '../marco/Badge';
+import { VistaImpresion } from '../marco/Imprimir';
 import { useAncho } from '../marco/usos';
 import { gs, norm } from '../caja/util';
 import { atras, Eti, Fila, HOY, Nada, Tabla, fcor, may, type Tono } from '../gestion/comun';
@@ -99,6 +100,7 @@ export function Pedidos() {
 
 function Detalle({ p, cerrar, listo }: { p: PedidoAdmVer; cerrar: () => void; listo: () => void }) {
   const [cancelando, setCancelando] = useState(false);
+  const [imprimir, setImprimir] = useState(false);
   const [motivo, setMotivo] = useState('');
   const [er, setEr] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -109,6 +111,15 @@ function Detalle({ p, cerrar, listo }: { p: PedidoAdmVer; cerrar: () => void; li
     if (!motivo.trim()) return setEr('Escribí el motivo.');
     setEnviando(true); setEr('');
     try { await datos.cancelarPedidoAdm(p.id, motivo); listo(); } catch (x) { setEr(mensaje(x)); setEnviando(false); }
+  }
+
+  if (imprimir) {
+    // con precios; si ya se confirmó y salió algo, lo que salió
+    const salio = conf && p.items.some(l => (l.preparada ?? 0) > 0);
+    const lineas = p.items.filter(l => !salio || (l.preparada ?? 0) > 0)
+      .map(l => ({ cantidad: salio ? l.preparada ?? 0 : l.cantidad, forma: l.forma, unidades: l.unidades, producto: l.producto, detalle: l.detalle, precio: l.precio }));
+    return <VistaImpresion titulo={`Pedido N° ${p.numero}`} cerrar={() => setImprimir(false)}
+      hojas={[{ numero: p.numero, cliente: p.cliente, vendedor: p.vendedor, cuando: `${diaL(p.dia)}, ${p.hora}`, nota: p.nota, lineas }]} />;
   }
 
   if (cancelando) return (
@@ -160,6 +171,7 @@ function Detalle({ p, cerrar, listo }: { p: PedidoAdmVer; cerrar: () => void; li
       </div>
       <div className="pie">
         {cancelable(p.estado) && <button type="button" className="lk3 ro" style={{ marginRight: 'auto' }} onClick={() => setCancelando(true)}>Cancelar pedido</button>}
+        {p.estado !== 'cancelado' && <button type="button" className="b" onClick={() => setImprimir(true)}>Imprimir</button>}
         <button className="b p" data-af onClick={cerrar}>Listo</button>
       </div>
     </>

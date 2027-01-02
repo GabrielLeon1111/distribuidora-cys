@@ -122,8 +122,8 @@ async function pdfKude(k: Kude, qr: string) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const W = doc.internal.pageSize.getWidth(), M = 12, e = k.emisor, r = k.receptor, gris: [number, number, number] = [70, 72, 78];
   doc.setFont('helvetica', 'bold').setFontSize(12).text(k.titulo.toUpperCase(), W / 2, 14, { align: 'center' });
-  const LW = 28, xe = M + LW + 4, ae = W / 2 + 8 - xe;   // logo a la izquierda, datos del emisor al lado
-  try { doc.addImage(await camionPng(360), 'PNG', M, 19, LW, LW / CAMION_PROP, 'logo', 'FAST'); } catch { /* sin logo */ }
+  const LW = 40, xe = M + LW + 4, ae = W / 2 + 8 - xe;   // logo a la izquierda, datos del emisor al lado
+  try { doc.addImage(await camionPng(480), 'PNG', M, 19, LW, LW / CAMION_PROP, 'logo', 'FAST'); } catch { /* sin logo */ }
   let y = 22;
   doc.setFontSize(10).text(doc.splitTextToSize(e.nombre, ae), xe, y);
   y += 4.5 * doc.splitTextToSize(e.nombre, ae).length;

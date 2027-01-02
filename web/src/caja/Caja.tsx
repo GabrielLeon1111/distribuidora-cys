@@ -9,6 +9,7 @@ import {
 import { mensaje } from '../errores';
 import { Modal } from '../marco/Modal';
 import { useElectronica, VistaKude } from '../marco/Kude';
+import { AvisoFEp, ConAvisoFE } from '../marco/avisoFE';
 import { foto } from './fotos';
 import { DEN, MET, METODO, SN, enGs, fino, gs, norm, nu, nuevoId, plu } from './util';
 
@@ -461,7 +462,7 @@ function Ventana(x: {
 
     case 'anular': {
       const sel = f1 || dlg.l[0].id, fac = dlg.l.find(v => v.id === sel)!;
-      return <form id="fx" onSubmit={enviar(async () => {
+      return <ConAvisoFE id={fac.id} para="anular">{a => <form id="fx" onSubmit={enviar(async () => {
         if (!f2.trim()) return setEr('Escribí el motivo.');
         await datos.anularFactura(fac.id, f2.trim());
         x.anulada();
@@ -470,7 +471,8 @@ function Ventana(x: {
         <label htmlFor="xf">Factura</label><select id="xf" value={sel} onChange={e => setF1(e.target.value)}>{dlg.l.map(v => <option key={v.id} value={v.id}>{v.numero} · {gs(v.total)}</option>)}</select>
         <label htmlFor="xm">Motivo</label><input id="xm" maxLength={80} autoComplete="off" data-af="" value={f2} onChange={cambia(setF2)} />
         <p className="mut" style={{ marginTop: 8 }}>Los artículos vuelven al stock y el número no se usa de nuevo.</p>
-        <Pie tx="Anular factura" c="r" /></form>;
+        <AvisoFEp a={a} />
+        <Pie tx="Anular factura" c="r" dis={!!a?.no} /></form>}</ConAvisoFE>;
     }
 
     case 'pausa':

@@ -155,7 +155,7 @@ const CAMPOS: [keyof DatosSifen, string, number][] = [
   ['departamentoCodigo', 'Código de departamento', 5], ['departamento', 'Departamento', 40],
   ['distritoCodigo', 'Código de distrito (opcional)', 5], ['distrito', 'Distrito', 60],
   ['ciudadCodigo', 'Código de ciudad', 5], ['ciudad', 'Ciudad', 60], ['numeroCasa', 'Número de casa (0 si no tiene)', 6],
-  ['correo', 'Correo', 80], ['actividadCodigo', 'Código de actividad económica', 8], ['actividad', 'Actividad económica', 120],
+  ['correo', 'Correo', 80],
   ['plazoCredito', 'Plazo de las ventas a crédito', 15],
 ];
 
@@ -167,8 +167,10 @@ function Datos({ cerrar, listo }: { cerrar: () => void; listo: Listo }) {
   async function enviar(e: FormEvent) {
     e.preventDefault();
     if (!v) return;
-    if (v.ambiente !== 'apagado' && (!v.razonSocial.trim() || !v.tipoContribuyente || !v.departamentoCodigo.trim() || !v.ciudadCodigo.trim() || !v.correo.trim() || !v.actividadCodigo.trim()))
-      return setEr('Para prender la factura electrónica completá razón social, tipo, departamento, ciudad, correo y actividad.');
+    if (v.ambiente !== 'apagado' && (!v.razonSocial.trim() || !v.tipoContribuyente || !v.departamentoCodigo.trim() || !v.ciudadCodigo.trim() || !v.correo.trim() || !v.actividades.some(x => x.codigo.trim())))
+      return setEr('Para prender la factura electrónica completá razón social, tipo, departamento, ciudad, correo y al menos una actividad.');
+    if (v.actividades.some(x => x.codigo.trim() && (!/^\d{1,8}$/.test(x.codigo.trim()) || !x.descripcion.trim())))
+      return setEr('Cada actividad lleva el código (solo números) y la descripción, como en la constancia de RUC.');
     setEnviando(true); setEr('');
     try { await datos.guardarDatosSifen(v); await listo('Guardado', 'Las próximas facturas salen con estos datos.'); }
     catch (x) { setEr(mensaje(x)); } finally { setEnviando(false); }
@@ -190,6 +192,15 @@ function Datos({ cerrar, listo }: { cerrar: () => void; listo: Listo }) {
       <input id={'sd' + k} maxLength={max} autoComplete="off" inputMode={k.endsWith('Codigo') ? 'numeric' : undefined} value={String(v[k] ?? '')}
         onChange={e => { setV({ ...v, [k]: e.target.value }); setEr(''); }} />
     </div>)}
+    <label>Actividades económicas (como en la constancia de RUC, hasta 9)</label>
+    {v.actividades.map((x, i) => <div key={i} className="row" style={{ gap: 8, marginBottom: 6 }}>
+      <input aria-label={`Código de la actividad ${i + 1}`} placeholder="Código" maxLength={8} inputMode="numeric" autoComplete="off" style={{ width: 110, flex: 'none' }}
+        value={x.codigo} onChange={e => { setV({ ...v, actividades: v.actividades.map((y, j) => (j === i ? { ...y, codigo: e.target.value.replace(/\D/g, '') } : y)) }); setEr(''); }} />
+      <input aria-label={`Descripción de la actividad ${i + 1}`} placeholder="Descripción" maxLength={300} autoComplete="off" style={{ flex: 1 }}
+        value={x.descripcion} onChange={e => { setV({ ...v, actividades: v.actividades.map((y, j) => (j === i ? { ...y, descripcion: e.target.value } : y)) }); setEr(''); }} />
+      <button type="button" className="b" aria-label={`Quitar la actividad ${i + 1}`} onClick={() => setV({ ...v, actividades: v.actividades.filter((_, j) => j !== i) })}>Quitar</button>
+    </div>)}
+    {v.actividades.length < 9 && <button type="button" className="b" onClick={() => setV({ ...v, actividades: [...v.actividades, { codigo: '', descripcion: '' }] })}>Agregar actividad</button>}
     <Pie er={er} texto={enviando ? 'Guardando…' : 'Guardar'} clase="p" cancelar={cerrar} enviando={enviando} />
   </form>;
 }

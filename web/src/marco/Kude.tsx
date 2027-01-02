@@ -13,7 +13,7 @@ const LOGO = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(CAMION_SVG
 interface ItemK { codigo: string; descripcion: string; unidad: string; cantidad: string; precio: number; descuento: number; tasa: number; total: number }
 export interface Kude {
   tipo: 1 | 5; titulo: string; doc: string; numero: string; cdc: string; qr: string; prueba: boolean;
-  emisor: { nombre: string; fantasia: string; ruc: string; actividad: string; direccion: string; ciudad: string; telefono: string; correo: string };
+  emisor: { nombre: string; fantasia: string; ruc: string; actividades: string[]; direccion: string; ciudad: string; telefono: string; correo: string };
   timbrado: string; inicio: string; fecha: string; condicion: string; plazo: string; moneda: string; transaccion: string;
   receptor: { doc: string; nombre: string; direccion: string; telefono: string; correo: string };
   items: ItemK[]; exe: number; s5: number; s10: number; total: number; iva5: number; iva10: number; iva: number;
@@ -44,7 +44,7 @@ export function leerKude(xml: string): Kude {
     doc: tipo === 5 ? 'Nota de Crédito Electrónica' : 'Factura Electrónica', numero: `${est}-${pun}-${nro}`,
     cdc: de.getAttribute('Id') ?? '', qr, prueba: qr.includes('consultas-test'),
     emisor: {
-      nombre: uno('dNomEmi'), fantasia: uno('dNomFanEmi'), ruc: `${uno('dRucEm')}-${uno('dDVEmi')}`, actividad: uno('dDesActEco'),
+      nombre: uno('dNomEmi'), fantasia: uno('dNomFanEmi'), ruc: `${uno('dRucEm')}-${uno('dDVEmi')}`, actividades: [...d.getElementsByTagNameNS('*', 'dDesActEco')].map(x => x.textContent?.trim() ?? '').filter(Boolean),
       direccion: [uno('dDirEmi'), uno('dNumCas') !== '0' ? uno('dNumCas') : ''].filter(Boolean).join(' '), ciudad: uno('dDesCiuEmi'),
       telefono: uno('dTelEmi'), correo: uno('dEmailE'),
     },
@@ -75,7 +75,7 @@ export function PapelKude({ k, qr }: { k: Kude; qr: string }) {
     <div className="kd-t">{k.titulo}</div>
     <div className="kd-c">
       <div className="kd-em"><img className="kd-logo" src={LOGO} alt="" />
-        <div><b>{e.nombre}</b>{e.fantasia && <span>{e.fantasia}</span>}{e.actividad && <span>{e.actividad}</span>}
+        <div><b>{e.nombre}</b>{e.fantasia && <span>{e.fantasia}</span>}{e.actividades.map(a => <span key={a}>{a}</span>)}
           {e.direccion && <span>{e.direccion}</span>}{e.ciudad && <span>Ciudad: {e.ciudad}</span>}
           {e.telefono && <span>Teléfono: {e.telefono}</span>}{e.correo && <span>{e.correo}</span>}</div></div>
       <div className="kd-tim"><span>RUC: <b>{e.ruc}</b></span><span>Timbrado N° <b>{k.timbrado}</b></span>
@@ -127,7 +127,7 @@ async function pdfKude(k: Kude, qr: string) {
   doc.setFontSize(10).text(doc.splitTextToSize(e.nombre, ae), xe, y);
   y += 4.5 * doc.splitTextToSize(e.nombre, ae).length;
   doc.setFont('helvetica', 'normal').setFontSize(8.5).setTextColor(...gris);
-  for (const t of [e.fantasia, e.actividad, e.direccion, e.ciudad && 'Ciudad: ' + e.ciudad, e.telefono && 'Teléfono: ' + e.telefono, e.correo].filter(Boolean) as string[]) {
+  for (const t of [e.fantasia, ...e.actividades, e.direccion, e.ciudad && 'Ciudad: ' + e.ciudad, e.telefono && 'Teléfono: ' + e.telefono, e.correo].filter(Boolean) as string[]) {
     const l = doc.splitTextToSize(t, ae); doc.text(l, xe, y); y += 3.8 * l.length;
   }
   // el logo, centrado a lo alto de los datos del emisor

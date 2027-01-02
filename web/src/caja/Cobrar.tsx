@@ -11,6 +11,7 @@ import { foto } from './fotos';
 import { gs, norm } from './util';
 import { HOY, Pie } from '../gestion/comun';
 import { Hoja } from '../historial/Historial';
+import { AvisoFEp, avisoAnular, avisoDevolver, useEstadoFE } from '../marco/avisoFE';
 
 const Vacio = ({ t }: { t: string }) => <div className="vac" style={{ border: 0 }}><b>{t}</b></div>;
 const Par = ({ t, v, grande }: { t: ReactNode; v: ReactNode; grande?: boolean }) =>
@@ -113,13 +114,14 @@ export function Facturar({ alCambiar }: { alCambiar: () => void }) {
     <Modal abierto={!!dlg} alCerrar={() => setDlg(null)} clave={dlg?.k}>
       {dlg?.k === 'aviso' && <VentanaAviso d={dlg} cerrar={() => setDlg(null)} />}
       {dlg?.k === 'hoja' && <Hoja f={dlg.f} neg={neg} ok={dlg.ok} cerrar={() => setDlg(null)} />}
-      {dlg?.k === 'anular' && p?.factura && <Anular numero={p.factura.numero} cerrar={() => setDlg(null)}
+      {dlg?.k === 'anular' && p?.factura && <Anular id={p.factura.id} numero={p.factura.numero} cerrar={() => setDlg(null)}
         anular={async m => { await datos.anularFactura(p.factura!.id, m); setDlg(null); await cargar(); }} />}
     </Modal>
   </>;
 }
 
-function Anular({ numero, cerrar, anular }: { numero: string; cerrar: () => void; anular: (motivo: string) => Promise<void> }) {
+function Anular({ id, numero, cerrar, anular }: { id: string; numero: string; cerrar: () => void; anular: (motivo: string) => Promise<void> }) {
+  const a = avisoAnular(useEstadoFE(id));
   const [m, setM] = useState('');
   const [er, setEr] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -135,7 +137,8 @@ function Anular({ numero, cerrar, anular }: { numero: string; cerrar: () => void
       <label htmlFor="qm">Motivo</label>
       <input id="qm" maxLength={80} autoComplete="off" data-af="" value={m} onChange={e => setM(e.target.value)} />
       <p className="mut" style={{ marginTop: 8 }}>El pedido vuelve a la lista por facturar. El número no se usa de nuevo.</p>
-      <Pie er={er} texto="Anular factura" clase="r" cancelar={cerrar} enviando={enviando} />
+      <AvisoFEp a={a} />
+      <Pie er={er} texto="Anular factura" clase="r" cancelar={cerrar} enviando={enviando || !!a?.no} />
     </form>
   );
 }
@@ -282,6 +285,7 @@ export function Devoluciones() {
     datos.verParaDevolver(id).then(setD, e => setEr(mensaje(e)));
   };
   const forma: Forma = d && !d.conCliente && d.pagada ? 'plata' : fo;
+  const avD = avisoDevolver(useEstadoFE(d?.id));   // reglas de la DNIT si es factura electrónica
   const T = d ? d.items.reduce((t, l) => t + l.precio * (it[l.id] || 0), 0) : 0;
   const pon = (l: LineaFactura, v: number) => { setEr(''); setIt(x => ({ ...x, [l.id]: Math.max(0, Math.min(v, l.cantidad - l.devuelto)) })); };
 
@@ -341,11 +345,12 @@ export function Devoluciones() {
       <div className="met">{([['fav', 'Crédito a favor para otra compra'], ['plata', 'Devolverle el dinero']] as const).map(([k, t]) => (
         <button key={k} className={`b ${forma === k ? 'g' : ''}`} aria-pressed={forma === k} disabled={k === 'fav' && !d.conCliente} onClick={() => { setFo(k); setEr(''); }}>{t}</button>
       ))}</div>
-      {!d.conCliente && <p className="mut" style={{ marginTop: 6 }}>Sin nombre en la factura, solo se le puede devolver el dinero.</p>}
+      {!d.conCliente && !avD && <p className="mut" style={{ marginTop: 6 }}>Sin nombre en la factura, solo se le puede devolver el dinero.</p>}
     </> : <p className="mut" style={{ marginTop: 12 }}>Todavía no la pagó: se descuenta de lo que tiene que pagar.</p>}
     <div className="rz"><Par grande t="Total devuelto" v={gs(T) + ' Gs.'} /></div>
+    <AvisoFEp a={avD} />
     <div className="err" id="er" role="alert">{er}</div>
-    <div className="pie" style={{ marginTop: 4 }}><button className="b g" style={{ minHeight: 52, fontSize: 17 }} disabled={!T} onClick={() => void registrar()}>Registrar devolución</button></div>
+    <div className="pie" style={{ marginTop: 4 }}><button className="b g" style={{ minHeight: 52, fontSize: 17 }} disabled={!T || !!avD?.no} onClick={() => void registrar()}>Registrar devolución</button></div>
   </>;
 
   return <>

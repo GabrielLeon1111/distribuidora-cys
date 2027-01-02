@@ -185,6 +185,8 @@ export interface Datos {
   verRetiro(id: number): Promise<Retiro>;
   facturasParaAnular(): Promise<FacturaDeCaja[]>;
   anularFactura(id: string, motivo: string): Promise<void>;
+  /** Estado en la DNIT de una factura electrónica (null si es de timbrado de papel). */
+  sifenDeFactura(facturaId: string): Promise<EstadoFE | null>;
   /** Cierre ciego: no devuelve lo esperado ni la diferencia. */
   cerrarCaja(contado: number): Promise<void>;
 
@@ -435,6 +437,8 @@ export interface DocSifen {
   id: number; tipo: 1 | 5; numero: string; estado: EstadoSifen; cdc: string | null; qr: string | null; xml: string | null;
   emitido: string; ambiente: AmbienteSifen; cdcFactura: string | null;
 }
+/** Lo que hace falta para avisar antes de anular o devolver una factura electrónica. */
+export interface EstadoFE { estado: EstadoSifen; aprobadoEn: string | null; sinNombre: boolean }
 export interface DocSifenAdm {
   id: number; tipo: 1 | 5; numero: string; estado: EstadoSifen; cdc: string | null; dia: string; hora: string;
   cliente: string; ruc: string; total: number; facturaId: string; facturaNumero: string;
@@ -446,7 +450,7 @@ export interface ResumenSifen { ambiente: AmbienteSifen; rechazados: number; atr
 export interface DatosSifen {
   ambiente: AmbienteSifen; razonSocial: string; nombreFantasia: string; tipoContribuyente: 1 | 2 | null; numeroCasa: string;
   departamentoCodigo: string; departamento: string; distritoCodigo: string; distrito: string; ciudadCodigo: string; ciudad: string;
-  correo: string; actividadCodigo: string; actividad: string; plazoCredito: string;
+  correo: string; actividades: { codigo: string; descripcion: string }[]; plazoCredito: string;   // hasta 9 actividades (DNIT)
 }
 export interface TimbradoE {
   id: number; numero: string; establecimiento: string; punto: string; electronico: boolean; inicio: string | null; serie: string | null;

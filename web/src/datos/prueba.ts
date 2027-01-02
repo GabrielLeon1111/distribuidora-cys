@@ -8,7 +8,7 @@ import {
   type PedidoPrep, type LineaPedido, type MotivoFalta, type PedidoAdmVer,
   type ProductoInv, type Movimiento, type TipoMovimiento,
   type Gasto, type RetiroARevisar, type Empleado, type FacturaHis, type Actividad, type CierreCaja, type PedidoFact, type FacturaCobro, type DocDevolucion, type GrupoActividad, type Sesion, type EstadoEmpleado, type Permiso, type DatosEmpleado, type ClienteAdm,
-  type DatosSifen, type DocSifen, type DocSifenAdm, type EstadoSifen, type TimbradoE,
+  type DatosSifen, type DocSifen, type DocSifenAdm, type EstadoFE, type EstadoSifen, type TimbradoE,
 } from './tipos';
 
 type CuentaP = Cuenta & { clave: string; estado: EstadoEmpleado; telefono: string | null; correo: string | null; quitados: Permiso[]; ultimaVez: string | null };
@@ -581,7 +581,9 @@ const TEXTO_PRUEBA = 'DOCUMENTO ELECTRÓNICO SIN VALOR COMERCIAL NI FISCAL - GEN
 let SIFEN_DATOS: DatosSifen = {
   ambiente: 'produccion', razonSocial: 'JUAN CARLOS BENITEZ', nombreFantasia: 'C&S Distribuciones', tipoContribuyente: 1, numeroCasa: '0',
   departamentoCodigo: '10', departamento: 'PARAGUARI', distritoCodigo: '129', distrito: 'CARAPEGUA', ciudadCodigo: '5131', ciudad: 'CARAPEGUA (MUNICIPIO)',
-  correo: 'ventas@ejemplo.com.py', actividadCodigo: '47190', actividad: 'COMERCIO AL POR MENOR DE OTROS PRODUCTOS EN COMERCIOS NO ESPECIALIZADOS', plazoCredito: '30 días',
+  correo: 'ventas@ejemplo.com.py', plazoCredito: '30 días',
+  actividades: [{ codigo: '47190', descripcion: 'COMERCIO AL POR MENOR DE OTROS PRODUCTOS EN COMERCIOS NO ESPECIALIZADOS' },
+    { codigo: '46450', descripcion: 'COMERCIO AL POR MAYOR DE PRODUCTOS COSMÉTICOS Y DE PERFUMERÍA' }],
 };
 const TIMBRADOS: TimbradoE[] = [{ id: 1, numero: '12345678', establecimiento: '001', punto: '001', electronico: true, inicio: '2026-12-01', serie: null, siguiente: 10235, ncSiguiente: 3, activo: true, venceEl: '9999-12-31' }];
 interface DocP { id: number; facturaId: string; tipo: 1 | 5; numero: string; estado: EstadoSifen; mensajes: { codigo: string; mensaje: string }[]; ruc: string | null; nombre: string | null; eventos: DocSifenAdm['eventos'] }
@@ -594,11 +596,16 @@ const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 function docDe(f: FacP): DocP {
   let d = DOCS.get(f.id);
   if (!d) {
-    const viejo = f.dia < atrasP(2);
-    d = { id: idDoc++, facturaId: f.id, tipo: 1, numero: f.numero, estado: f.estado === 'anulada' ? (viejo ? 'inutilizado' : 'cancelado') : viejo ? 'aprobado' : 'enviado', mensajes: [], ruc: null, nombre: null, eventos: [] };
+    const viejo = f.dia < atrasP(2), dt = Date.now() - emitidoMs(f), reciente = dt >= 0 && dt < 10 * 60e3;   // la DNIT tarda unos minutos
+    d = { id: idDoc++, facturaId: f.id, tipo: 1, numero: f.numero, estado: f.estado === 'anulada' ? (viejo ? 'inutilizado' : 'cancelado') : reciente ? 'enviado' : 'aprobado', mensajes: [], ruc: null, nombre: null, eventos: [] };
     DOCS.set(f.id, d);
   }
   return d;
+}
+const emitidoMs = (f: FacP) => new Date(`${f.dia}T${f.hora}:00`).getTime();
+function estadoFE(f: FacP): EstadoFE {
+  const d = docDe(f);
+  return { estado: d.estado, aprobadoEn: d.estado === 'aprobado' ? new Date(emitidoMs(f) + 3 * 60e3).toISOString() : null, sinNombre: f.clienteId === null && !d.ruc };
 }
 const atrasP = (n: number) => { const x = new Date(); x.setDate(x.getDate() - n); return isoDe(x); };
 function cdcDe(f: FacP, tipo: number) {
@@ -626,7 +633,7 @@ function xmlDe(f: FacP, d: DocP): string {
     `<dNumTim>${TIMBRADOS[0].numero}</dNumTim><dEst>${nro.slice(0, 3)}</dEst><dPunExp>${nro.slice(4, 7)}</dPunExp><dNumDoc>${nro.slice(8)}</dNumDoc><dFeIniT>${TIMBRADOS[0].inicio}</dFeIniT></gTimb>` +
     `<gDatGralOpe><dFeEmiDE>${f.dia}T${f.hora}:00</dFeEmiDE><gOpeCom><iTipTra>1</iTipTra><dDesTipTra>Venta de mercadería</dDesTipTra><cMoneOpe>PYG</cMoneOpe></gOpeCom>` +
     `<gEmis><dRucEm>${RUC_MUESTRA}</dRucEm><dDVEmi>${dv11(RUC_MUESTRA)}</dDVEmi><dNomEmi>${esc(prueba ? TEXTO_PRUEBA : S.razonSocial)}</dNomEmi>${S.nombreFantasia ? `<dNomFanEmi>${esc(S.nombreFantasia)}</dNomFanEmi>` : ''}<dDirEmi>${esc(DIR_MUESTRA)}</dDirEmi><dNumCas>0</dNumCas>` +
-    `<dDesCiuEmi>${S.ciudad}</dDesCiuEmi><dTelEmi>${TEL_MUESTRA}</dTelEmi><dEmailE>${S.correo}</dEmailE><gActEco><cActEco>${S.actividadCodigo}</cActEco><dDesActEco>${esc(S.actividad)}</dDesActEco></gActEco></gEmis>` +
+    `<dDesCiuEmi>${S.ciudad}</dDesCiuEmi><dTelEmi>${TEL_MUESTRA}</dTelEmi><dEmailE>${S.correo}</dEmailE>${S.actividades.map(a => `<gActEco><cActEco>${a.codigo}</cActEco><dDesActEco>${esc(a.descripcion)}</dDesActEco></gActEco>`).join('')}</gEmis>` +
     `<gDatRec>${rec}${cl?.direccion ? `<dDirRec>${esc(cl.direccion)}</dDirRec>` : ''}${cl?.telefono ? `<dTelRec>${esc(cl.telefono)}</dTelRec>` : ''}</gDatRec></gDatGralOpe>` +
     `<gDtipDE>${d.tipo === 1 ? cond : nc}${items}</gDtipDE><gTotSub><dSubExe>${sub(0)}</dSubExe><dSub5>${sub(5)}</dSub5><dSub10>${sub(10)}</dSub10><dTotGralOpe>${total}</dTotGralOpe>` +
     `<dIVA5>${i5.toFixed(8)}</dIVA5><dIVA10>${i10.toFixed(8)}</dIVA10><dTotIVA>${(i5 + i10).toFixed(8)}</dTotIVA></gTotSub>${aso}</DE><gCamFuFD><dCarQR>${esc(qr)}</dCarQR></gCamFuFD></rDE>`;
@@ -783,6 +790,10 @@ export const datosPrueba: Datos = {
     const f = facturas().find(x => x.id === id);
     if (!f || (f.estado !== 'por_cobrar' && f.estado !== 'pagada')) throw new ErrorCys('ESA_FACTURA_NO_SE_PUEDE_ANULAR');
     if (f.devs) throw new ErrorCys('YA_TIENE_UNA_DEVOLUCION');
+    const fe = estadoFE(f);   // reglas de la DNIT (db/13)
+    if (fe.estado === 'enviado') throw new ErrorCys('ESPERA_LA_RESPUESTA_DE_SIFEN');
+    if (fe.estado === 'aprobado' && Date.now() - Date.parse(fe.aprobadoEn!) > 48 * 3600e3) throw new ErrorCys('PASO_EL_PLAZO_PARA_ANULAR');
+    docDe(f).estado = fe.estado === 'aprobado' ? 'cancelado' : 'inutilizado';
     if (f.caja !== null) {
       const c = laCaja();
       if (f.caja !== c.numero) throw new ErrorCys('SOLO_SE_ANULA_CON_LA_MISMA_CAJA_ABIERTA');
@@ -1405,6 +1416,11 @@ export const datosPrueba: Datos = {
   },
 
   // ---- Factura electrónica (SIFEN) ----
+  async sifenDeFactura(facturaId) {
+    await espera();
+    const f = facturas().find(x => x.id === facturaId);
+    return f ? estadoFE(f) : null;
+  },
   async sifenKude(facturaId) {
     await espera();
     const f = laFactura(facturaId);
@@ -1601,6 +1617,9 @@ export const datosPrueba: Datos = {
     const f = facturas().find(x => x.id === id);
     if (!f || (f.estado !== 'por_cobrar' && f.estado !== 'pagada') || (f.estado === 'pagada' && f.dia < tresMeses() && c.rol !== 'administrador'))
       throw new ErrorCys('ESA_FACTURA_NO_TIENE_NADA_PARA_DEVOLVER');
+    const fe = estadoFE(f);   // reglas de la DNIT (db/13)
+    if (fe.estado !== 'aprobado') throw new ErrorCys('LA_FACTURA_NO_ESTA_APROBADA_EN_SIFEN');
+    if (fe.sinNombre) throw new ErrorCys('LA_NOTA_DE_CREDITO_NECESITA_CLIENTE');
     let dest: 'credito_a_favor' | 'efectivo' | 'descuento' = 'descuento';
     if (f.estado === 'pagada') {
       if (!destino) throw new ErrorCys('ELEGI_CREDITO_O_DINERO');

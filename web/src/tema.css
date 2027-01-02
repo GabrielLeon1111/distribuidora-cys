@@ -400,6 +400,7 @@ dialog.modal[open]::backdrop{animation:modal-fondo .18s ease-out}
 .kd-q{display:flex;gap:14px;align-items:flex-start;margin-top:12px;border:1px solid #9a9ea7;padding:10px 12px}
 .kd-q img{width:30mm;height:30mm;flex:none;image-rendering:pixelated}.kd-q p{margin:0 0 4px}.kd-cdc{font-size:14px;font-weight:700;letter-spacing:.02em}
 .kd-sel{margin:4px 0 0;flex-wrap:wrap}
+.avfe{margin:10px 0 0;padding:8px 11px;border-radius:8px;border-left:3px solid var(--foc);background:var(--tint);font-size:14px}.avfe.no{border-left-color:var(--neg)}
 @media(max-width:620px){.kude{padding:12px 10px;font-size:11.5px}.kd-logo{width:30mm}.kd-c{flex-direction:column}.kd-tim{text-align:left;align-items:flex-start}.kude table{display:block;overflow-x:auto}}
 @media(min-width:621px){dialog:has(.kude){width:min(900px,calc(100vw - 24px))}}
 @media print{

@@ -9,7 +9,7 @@ import {
   ErrorCys, type Actividad, type Aviso, type CierreCaja, type Cuenta, type Datos, type DocDevolucion, type Empleado,
   type EstadoFactura, type FacturaHis, type Gasto, type GrupoActividad, type LineaFactura, type LineaPedido, type Metodo,
   type Negocio, type PedidoAdm, type PedidoFact, type Permiso, type Producto, type ProductoInv, type Rol,
-  type DatosSifen, type DocSifen, type DocSifenAdm, type TimbradoE,
+  type DatosSifen, type DocSifen, type DocSifenAdm, type EstadoFE, type TimbradoE,
 } from './tipos';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -379,12 +379,12 @@ export const datosSupabase: Datos = {
   },
   async datosSifen() {
     const x = await q<F>(sb().from('negocio').select('*').single());
-    const a = (x.actividades ?? [])[0] ?? {};
     const t = (v: unknown) => (v === null || v === undefined ? '' : String(v));
     return {
       ambiente: x.sifen_ambiente ?? 'apagado', razonSocial: t(x.razon_social), nombreFantasia: t(x.nombre_fantasia), tipoContribuyente: x.tipo_contribuyente ?? null,
       numeroCasa: t(x.numero_casa), departamentoCodigo: t(x.departamento_codigo), departamento: t(x.departamento), distritoCodigo: t(x.distrito_codigo),
-      distrito: t(x.distrito), ciudadCodigo: t(x.ciudad_codigo), ciudad: t(x.ciudad), correo: t(x.correo), actividadCodigo: t(a.codigo), actividad: t(a.descripcion),
+      distrito: t(x.distrito), ciudadCodigo: t(x.ciudad_codigo), ciudad: t(x.ciudad), correo: t(x.correo),
+      actividades: ((x.actividades ?? []) as F[]).map(a => ({ codigo: t(a.codigo), descripcion: t(a.descripcion) })),
       plazoCredito: t(x.plazo_credito),
     };
   },
@@ -398,7 +398,7 @@ export const datosSupabase: Datos = {
       numero_casa: d.numeroCasa.trim() || '0', departamento_codigo: ent(d.departamentoCodigo), departamento: vacio(d.departamento),
       distrito_codigo: ent(d.distritoCodigo), distrito: vacio(d.distrito), ciudad_codigo: ent(d.ciudadCodigo), ciudad: vacio(d.ciudad),
       correo: vacio(d.correo), plazo_credito: d.plazoCredito.trim() || '30 días',
-      actividades: d.actividadCodigo.trim() ? [{ codigo: d.actividadCodigo.trim(), descripcion: d.actividad.trim() }] : [],
+      actividades: d.actividades.map(a => ({ codigo: a.codigo.trim(), descripcion: a.descripcion.trim() })).filter(a => a.codigo),
     }).eq('id', x.id));
   },
   async timbrados() {
@@ -559,6 +559,13 @@ export const datosSupabase: Datos = {
     return fs.map((f: F) => ({ id: f.id, numero: f.numero, total: n(f.total), efectivo: vivos(ps).filter((p: F) => p.factura_id === f.id && p.metodo === 'efectivo').reduce((t: number, p: F) => t + n(p.monto), 0) }));
   },
   async anularFactura(id, motivo) { await rpc('anular_factura', { p_factura: id, p_motivo: motivo }); },
+  async sifenDeFactura(id) {
+    const [x] = await q<F>(sb().from('sifen_documentos').select('estado, aprobado_en, receptor_ruc, factura:facturas(cliente_ruc)')
+      .eq('factura_id', id).eq('tipo_de', 1).limit(1));
+    if (!x) return null;
+    const ruc = String(x.receptor_ruc ?? x.factura?.cliente_ruc ?? '').trim();
+    return { estado: x.estado, aprobadoEn: x.aprobado_en ?? null, sinNombre: /^(44444401(-7)?)?$/.test(ruc) } satisfies EstadoFE;
+  },
   async cerrarCaja(contado) { await rpc('cerrar_caja', { p_contado: Math.round(contado) }); },
 
   // ---------- Facturar y cobrar ----------

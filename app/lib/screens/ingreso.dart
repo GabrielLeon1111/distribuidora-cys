@@ -440,13 +440,7 @@ class _MarcaState extends State<_Marca> with SingleTickerProviderStateMixin {
         SafeArea(
           bottom: false,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(24, 14, 24, 0),
-              child: Text.rich(TextSpan(children: [
-                TextSpan(text: 'CyS', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.8)),
-                TextSpan(text: '  Distribuidora', style: TextStyle(fontSize: 14, color: C.comTexto)),
-              ])),
-            ),
+            const SizedBox(height: 14),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(28, 8, 28, 18),

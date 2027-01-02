@@ -74,7 +74,7 @@ export function Ingreso({ alEntrar }: { alEntrar: (c: Cuenta, clave: string) => 
   return (
     <div className="ingreso">
       <section className="ing-marca" aria-hidden="true">
-        <div className="logo"><i>CyS</i><span>Distribuidora</span></div>
+        <span />
         <div className="ing-arte">
           {FLOTAN.map(([d, c, x, y, t, dem], k) => (
             <span key={k} className="ing-ico" style={{ left: `${x}%`, top: `${y}%`, width: t, height: t, background: `var(--c${c})`, animationDelay: `${dem}s` }}><Ico d={d} /></span>

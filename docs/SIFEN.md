@@ -21,11 +21,10 @@ Usan los ejemplos del Manual: el CDC `0144 4444 0170 0100 1001 4528 2201 7012 51
 ## 2. Documentación
 
 - Manda, en este orden: **XSD vigentes**, **Notas Técnicas** (se aplican todas, en orden) y al final el **Manual v150**, que tiene partes desactualizadas.
-- **Faltan, hay que bajarlos de la web de la DNIT** (los links están en `LEEME.txt`):
-  - Nota Técnica 028 (04/12/2026): cambia la descripción de distrito y ciudad en emisor, receptor, autofactura, salida y entrega y eventos.
-  - Los XSD actuales (`DE_v150.xsd`, `siRecepDE_v150.xsd` y los de departamentos, distritos, ciudades, unidades de medida).
+- Bajados el 2027-01-02 (fuera del repo, en `SIFEN-documentacion/`):
+  - Nota Técnica 028 (04/12/2026): la descripción de distrito y ciudad pasa de 30 a 80 letras. CyS no las corta, así que no cambia nada.
+  - Los XSD actuales de `https://ekuatia.set.gov.py/sifen/xsd/`, en `4-XSD-2027-01/`. Los XML de prueba de CyS validan con ellos.
 - Revisar una vez por mes la página de documentación técnica de e-Kuatia: la DNIT cambia los XSD sin cambiarles el nombre.
-- Hay una copia de los XSD de noviembre de 2026 en `SIFEN-documentacion/4-XSD-copia-nov-2026/`. Sirve para empezar a validar sin conexión, pero es anterior a la NT 028: hay que reemplazarla por la versión actual.
 - El XML de ejemplo del paquete (`Estructura_xml_DE_ejemplo.xml`) sirve para ver la forma, pero sus valores no cierran. El dígito verificador de su CDC y su hash QR no coinciden con el algoritmo. Los ejemplos del texto del Manual sí cierran y son los que usan las pruebas.
 
 ## 3. Cómo encaja en CyS
@@ -192,7 +191,7 @@ Se puede tomar como punto de partida para la firma. Igual hay que revisar que la
 ### Sin certificado ni habilitación (se puede hacer ya)
 - [x] Leer Manual, Notas 001–027 y guías
 - [x] CDC, dígito verificador, código de seguridad, QR, IVA y totales, con pruebas
-- [ ] Bajar la Nota Técnica 028 y los XSD vigentes; revisar si cambian algo de la sección 7
+- [x] Bajar la Nota Técnica 028 y los XSD vigentes; revisar si cambian algo de la sección 7
 - [x] Responder las decisiones de la sección 4 y escribir `db/13_sifen.sql`
 - [x] Armar el XML de factura y de nota de crédito, y validarlo contra los XSD sin conexión
 - [ ] Probar el XML en el prevalidador: `https://ekuatia.set.gov.py/prevalidador/`

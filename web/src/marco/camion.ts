@@ -1,5 +1,5 @@
 // Logo para papeles (KuDE): la misma escena de la pantalla de ingreso (camión, cajas e íconos),
-// armada como SVG sin fondo. Las formas del camión son las de la Escena de pantallas/Ingreso.tsx.
+// armada como SVG sin fondo, en blanco y negro. Las formas del camión son las de la Escena de pantallas/Ingreso.tsx.
 
 // Íconos que flotan alrededor del camión: [ícono, color (paleta de los gráficos), posición x %, y %, tamaño px, demora s]
 export const FLOTAN: [string, number, number, number, number, number][] = [
@@ -13,35 +13,30 @@ export const FLOTAN: [string, number, number, number, number, number][] = [
   ['<path d="M12 3c2 3 5 5.5 5 9.5a5 5 0 0 1-10 0C7 8.5 10 6 12 3z"/>', 6, 50, 88, 50, 2.1],
 ];
 
-// Colores de los íconos (los mismos de .ing-arte en tema.css).
-const COLOR = ['', '#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
-
+// En blanco y negro (pedido del cliente): formas negras con detalles blancos.
+const N = '#111', B = '#fff';
 const ruedas = [205, 300, 400].map(x =>
-  `<circle cx="${x}" cy="240" r="24" fill="#14161c"/><circle cx="${x}" cy="240" r="10" fill="#c9d2e3"/><circle cx="${x}" cy="240" r="4" fill="#14161c"/>`).join('');
+  `<circle cx="${x}" cy="240" r="25" fill="${N}" stroke="${B}" stroke-width="4"/><circle cx="${x}" cy="240" r="10" fill="${B}"/><circle cx="${x}" cy="240" r="4" fill="${N}"/>`).join('');
 
-const ESCENA = `<ellipse cx="250" cy="262" rx="215" ry="14" fill="#000" opacity=".18"/>`
-  + `<rect x="18" y="182" width="78" height="72" rx="6" fill="#c98a4b"/><rect x="18" y="182" width="78" height="14" rx="6" fill="#dba266"/>`
-  + `<rect x="51" y="182" width="12" height="72" fill="#e9c08f" opacity=".7"/>`
-  + `<rect x="30" y="122" width="62" height="60" rx="6" fill="#d39653"/><rect x="30" y="122" width="62" height="12" rx="6" fill="#e3ad72"/>`
-  + `<rect x="56" y="122" width="10" height="60" fill="#efc997" opacity=".7"/>`
-  + `<rect x="98" y="214" width="46" height="40" rx="5" fill="#b87a3e"/><rect x="116" y="214" width="9" height="40" fill="#e0b27e" opacity=".6"/>`
-  + `<rect x="150" y="96" width="200" height="140" rx="12" fill="#2f6fd6"/>`
-  + `<rect x="150" y="96" width="200" height="22" rx="12" fill="#4a86e8"/>`
-  + `<rect x="150" y="206" width="200" height="12" fill="#2559b5"/>`
-  + `<text x="250" y="178" text-anchor="middle" fill="#fff" font-size="40" font-weight="700" letter-spacing="-1.5" font-family="IBM Plex Sans,Arial,Helvetica,sans-serif">CyS</text>`
-  + `<path d="M350 130h52c6 0 11 3 14 8l30 44c2 3 3 6 3 10v36a8 8 0 0 1-8 8h-91z" fill="#1f4fa8"/>`
-  + `<path d="M364 142h36c4 0 7 2 9 5l22 35h-67z" fill="#a9c8ff"/>`
-  + `<path d="M364 142h14l-8 40h-6z" fill="#fff" opacity=".35"/>`
-  + `<rect x="432" y="206" width="16" height="9" rx="3" fill="#ffd36b"/>`
-  + `<rect x="350" y="214" width="98" height="10" fill="#183f87"/>`
+const ESCENA = `<g stroke="${B}" stroke-width="4">`
+  + `<rect x="18" y="182" width="78" height="72" rx="6" fill="${N}"/>`
+  + `<rect x="30" y="122" width="62" height="60" rx="6" fill="${N}"/>`
+  + `<rect x="98" y="214" width="46" height="40" rx="5" fill="${N}"/></g>`
+  + `<g fill="${B}"><rect x="55" y="184" width="4" height="68"/><rect x="59" y="124" width="4" height="56"/><rect x="119" y="216" width="3" height="36"/></g>`
+  + `<rect x="150" y="96" width="200" height="140" rx="12" fill="${N}"/>`
+  + `<rect x="150" y="206" width="200" height="5" fill="${B}"/>`
+  + `<text x="250" y="178" text-anchor="middle" fill="${B}" font-size="40" font-weight="700" letter-spacing="-1.5" font-family="IBM Plex Sans,Arial,Helvetica,sans-serif">CyS</text>`
+  + `<path d="M354 130h48c6 0 11 3 14 8l30 44c2 3 3 6 3 10v36a8 8 0 0 1-8 8h-87z" fill="${N}"/>`
+  + `<path d="M366 142h34c4 0 7 2 9 5l22 35h-65z" fill="${B}"/>`
+  + `<rect x="432" y="206" width="14" height="8" rx="3" fill="${B}"/>`
   + ruedas
-  + `<g stroke="#7f9fd9" stroke-width="4" stroke-linecap="round" opacity=".7"><path d="M108 140h28M96 160h36M116 180h18"/></g>`;
+  + `<g stroke="${N}" stroke-width="5" stroke-linecap="round"><path d="M108 140h28M96 160h36M116 180h18"/></g>`;
 
 // Mismo lugar que en la pantalla de ingreso: cuadro de 560 × 515, escena al 4 % / 24 %, 92 % de ancho.
 const W = 560, H = 515, EX = W * .04, EY = H * .24, ES = (W * .92) / 480;
-const iconos = FLOTAN.map(([d, c, x, y, t]) => {
+const iconos = FLOTAN.map(([d, , x, y, t]) => {
   const px = W * x / 100, py = H * y / 100, g = t * .52, k = g / 24;
-  return `<rect x="${px}" y="${py}" width="${t}" height="${t}" rx="${t * .28}" fill="${COLOR[c]}"/>`
+  return `<rect x="${px}" y="${py}" width="${t}" height="${t}" rx="${t * .28}" fill="${N}"/>`
     + `<g transform="translate(${px + (t - g) / 2} ${py + (t - g) / 2}) scale(${k})" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</g>`;
 }).join('');
 

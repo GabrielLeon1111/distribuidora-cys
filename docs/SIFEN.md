@@ -24,6 +24,7 @@ Usan los ejemplos del Manual: el CDC `0144 4444 0170 0100 1001 4528 2201 7012 51
   - Nota Técnica 028 (04/12/2026): cambia la descripción de distrito y ciudad en emisor, receptor, autofactura, salida y entrega y eventos.
   - Los XSD actuales (`DE_v150.xsd`, `siRecepDE_v150.xsd` y los de departamentos, distritos, ciudades, unidades de medida).
 - Revisar una vez por mes la página de documentación técnica de e-Kuatia: la DNIT cambia los XSD sin cambiarles el nombre.
+- Hay una copia de los XSD de noviembre de 2026 en `SIFEN-documentacion/4-XSD-copia-nov-2026/`. Sirve para empezar a validar sin conexión, pero es anterior a la NT 028: hay que reemplazarla por la versión actual.
 - El XML de ejemplo del paquete (`Estructura_xml_DE_ejemplo.xml`) sirve para ver la forma, pero sus valores no cierran. El dígito verificador de su CDC y su hash QR no coinciden con el algoritmo. Los ejemplos del texto del Manual sí cierran y son los que usan las pruebas.
 
 ## 3. Cómo encaja en CyS
@@ -99,9 +100,16 @@ Estados por documento: `por_firmar → firmado → enviado → aprobado | observ
      - crédito a favor → falta definirlo con el contador: 11 "Pago por anticipo" o 99 "Otro".
    - Factura de pedido (queda por cobrar) → crédito a plazo. **Falta definir el plazo** que se informa: 7 días, 30 días u otro.
 5. **Formas de venta (docena de 12, etc.).**
-   - La tabla de unidades del Manual no tiene docena ni caja. Hay que buscar en el XSD vigente si existe.
-   - Si no existe, se informa en unidades: cantidad × unidades, con el precio por unidad, que puede llevar decimales.
-   - Otra opción: informar la cantidad de docenas con unidad "UNI" y "Docena de 12" en la descripción. Confirmar con el prevalidador.
+   - La tabla de unidades del Manual no las trae, pero el XSD (`Unidades_Medida`) sí:
+     - 77 Unidad
+     - 113 Docena
+     - 121 Par
+     - 131 Caja
+     - 133 Paquete
+     - 134 Bolsa
+     - 137 Fardo
+   - Propuesta: cada forma del producto guarda su código. La línea va con la cantidad de formas, el precio de la forma y la unidad de la forma (p. ej. 2 docenas × 100.000, código 113). Sin decimales y tal como figura en la factura de CyS.
+   - Confirmar con el prevalidador.
 6. **Timbrado electrónico.**
    - Es uno nuevo, distinto del preimpreso. Trae número, fecha de inicio, establecimiento y punto. No tiene rango ni vencimiento como el de papel.
    - La numeración va de 1 a 9.999.999 por establecimiento y punto.
@@ -126,7 +134,8 @@ Estados por documento: `por_firmar → firmado → enviado → aprobado | observ
 | `negocio` | dv, razón social, nombre de fantasía, tipo de contribuyente, régimen, número de casa, códigos y descripciones de departamento, distrito y ciudad, correo, actividades (jsonb), `sifen_ambiente` |
 | `timbrados` | `electronico boolean`, `inicio date`, `serie text`; `hasta` y `vence_el` pasan a opcionales para el electrónico |
 | `clientes` | tipo de contribuyente (física o jurídica) o tipo de documento (cédula, pasaporte…), correo. El DV sale del RUC que ya se guarda con guion. |
-| `productos` | `unidad_sifen smallint` (código de la Tabla 5, 77 = UNI por defecto) |
+| `productos` | `unidad_sifen smallint` (código del XSD de unidades, 77 = UNI por defecto) |
+| `producto_formas` | `unidad_sifen smallint` (113 docena, 131 caja, 133 paquete…) |
 | `facturas` | `cdc char(44) unique`, `codigo_seguridad char(9)`, `sifen_estado`, `firmada_en`, `xml` (el firmado), `qr`, `lote_id`, `sifen_respuesta` (código y mensaje), `aprobada_en` |
 | nueva `notas_credito` | una por devolución: número propio, CDC, estado, XML. Usa la misma numeración electrónica del punto. |
 | nueva `sifen_lotes` | número de lote de la DNIT, tipo, enviado, consultado, resultado |
@@ -162,7 +171,21 @@ Se leen con las mismas reglas de visibilidad que las facturas.
 
 No se informa la dirección del receptor: es opcional, y si se informa obliga a mandar los códigos de departamento y ciudad.
 
-## 8. Tareas
+## 8. Lo que ya se probó en la versión anterior de CyS
+
+En noviembre de 2026, la app anterior (carpeta `distribuidora_cys/sistema_pedidos`, fuera de este repo; solo de referencia, no se edita) llegó a generar, firmar y poner el QR con un certificado de prueba propio, dentro de una Edge Function (`supabase/functions/fe/firmar.ts`).
+
+- Usó las librerías comunitarias con versión fija:
+  - `facturacionelectronicapy-xmlgen@1.0.283`
+  - `facturacionelectronicapy-xmlsign@1.0.28`
+  - `facturacionelectronicapy-qrgen@1.0.9`
+- `xmlsign` lee el certificado de un archivo temporal, que se borra después de firmar.
+- No sirven: `facturacionelectronicapy-setapi` (trae axios y node-forge con vulnerabilidades), `-kude`, y la firma en Java de `xmlsign`.
+- No llegó a enviar a SIFEN: faltaba el certificado real.
+
+Se puede tomar como punto de partida para la firma. Igual hay que revisar que las librerías estén al día con la NT 028 y comparar su CDC y su QR con las funciones probadas de `_sifen/`.
+
+## 9. Tareas
 
 ### Sin certificado ni habilitación (se puede hacer ya)
 - [x] Leer Manual, Notas 001–027 y guías
@@ -171,7 +194,7 @@ No se informa la dirección del receptor: es opcional, y si se informa obliga a 
 - [ ] Responder las decisiones de la sección 4 y escribir `db/13_sifen.sql`
 - [ ] Armar el XML de factura y de nota de crédito, y validarlo contra los XSD sin conexión
 - [ ] Probar el XML en el prevalidador: `https://ekuatia.set.gov.py/prevalidador/`
-- [ ] Firma con un certificado de prueba generado localmente (RSA 2048, SHA-256, exc-c14n)
+- [ ] Firma con un certificado de prueba generado localmente (RSA 2048, SHA-256, exc-c14n), partiendo de lo de la sección 8
 - [ ] KuDE en PDF según Manual §13, con el QR. Reemplaza la impresión actual de la factura. Medida mínima del QR: 25 mm
 - [ ] Probar si la Edge Function puede conectarse con certificado de cliente; si no, el servicio en Node
 - [ ] Estados, envío por lote, consulta cada 10 min, reintentos dentro de las 72 h, alertas al administrador
@@ -187,7 +210,7 @@ No se informa la dirección del receptor: es opcional, y si se informa obliga a 
 - [ ] Cargar el timbrado electrónico y el CSC reales
 - [ ] Pasar a las direcciones de producción y emitir la primera factura real
 
-## 9. Direcciones
+## 10. Direcciones
 
 | Servicio | Pruebas | Producción |
 |---|---|---|

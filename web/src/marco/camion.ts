@@ -1,5 +1,5 @@
-// Logo para papeles (KuDE): la misma escena de la pantalla de ingreso (camión, cajas e íconos),
-// armada como SVG sin fondo, en blanco y negro. Las formas del camión son las de la Escena de pantallas/Ingreso.tsx.
+// Logo para papeles (KuDE): el camión con las cajas de la pantalla de ingreso, como SVG sin fondo,
+// en blanco y negro. FLOTAN (los íconos de alrededor) lo usa solo la pantalla de ingreso. Las formas del camión son las de la Escena de pantallas/Ingreso.tsx.
 
 // Íconos que flotan alrededor del camión: [ícono, color (paleta de los gráficos), posición x %, y %, tamaño px, demora s]
 export const FLOTAN: [string, number, number, number, number, number][] = [
@@ -32,19 +32,12 @@ const ESCENA = `<g stroke="${B}" stroke-width="4">`
   + ruedas
   + `<g stroke="${N}" stroke-width="5" stroke-linecap="round"><path d="M108 140h28M96 160h36M116 180h18"/></g>`;
 
-// Mismo lugar que en la pantalla de ingreso: cuadro de 560 × 515, escena al 4 % / 24 %, 92 % de ancho.
-const W = 560, H = 515, EX = W * .04, EY = H * .24, ES = (W * .92) / 480;
-const iconos = FLOTAN.map(([d, , x, y, t]) => {
-  const px = W * x / 100, py = H * y / 100, g = t * .52, k = g / 24;
-  return `<rect x="${px}" y="${py}" width="${t}" height="${t}" rx="${t * .28}" fill="${N}"/>`
-    + `<g transform="translate(${px + (t - g) / 2} ${py + (t - g) / 2}) scale(${k})" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</g>`;
-}).join('');
-
-export const CAMION_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">`
-  + `<g transform="translate(${EX} ${EY}) scale(${ES})">${ESCENA}</g>` + iconos + `</svg>`;
+// Solo el camión con las cajas (sin los íconos de alrededor).
+const VX = 12, VY = 90, VW = 442, VH = 180;
+export const CAMION_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VX} ${VY} ${VW} ${VH}">${ESCENA}</svg>`;
 
 /** Proporción ancho / alto del logo. */
-export const CAMION_PROP = W / H;
+export const CAMION_PROP = VW / VH;
 
 /** El logo como PNG (para jsPDF), de `ancho` píxeles. */
 export function camionPng(ancho = 480): Promise<string> {

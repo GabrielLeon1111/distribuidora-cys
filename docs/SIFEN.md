@@ -10,8 +10,8 @@ Está escrito a partir del Manual Técnico v150, las Notas Técnicas 001 a 027, 
 | Documentación oficial | Copiada en `Downloads/CyS_para_Codex/SIFEN-documentacion/`, fuera del repo. El MD5 del Manual coincide con el oficial. |
 | CDC, DV, código de seguridad, QR, IVA y totales | Hecho y probado (`_sifen/cdc.ts`, `qr.ts`, `montos.ts`) |
 | XML de factura y NC, firma, eventos, SOAP y lotes | Hecho (`_sifen/de.ts`, `firma.ts`, `eventos.ts`, `soap.ts`). Valida contra los XSD de nov-2026 y la firma se verifica con xml-crypto. |
-| Base de datos | `db/13_sifen.sql` escrito y probado en una base local. **Falta aplicarlo en Supabase.** |
-| Edge Function `sifen` | Escrita (`supabase/functions/sifen/`). **Falta desplegarla** y probar la conexión con certificado de cliente. |
+| Base de datos | `db/13_sifen.sql` y `db/14_pg_net.sql` aplicados en Supabase (2027-01-02). Ambiente: apagado. |
+| Edge Function `sifen` | Desplegada, junto con `cuentas` (2027-01-02). `SIFEN_CRON` y Vault (`sifen_url`, `sifen_cron`) cargados y probados. Falta el certificado y probar la conexión con la DNIT. |
 | Web | KuDE en pantalla, en PDF e impreso (caja, cobro e historial). Pantalla «Factura electrónica» del administrador (Gestión). |
 | Certificado real, CSC, timbrado electrónico | Los tiene que dar el negocio (sección 5). |
 
@@ -200,7 +200,7 @@ Se puede tomar como punto de partida para la firma. Igual hay que revisar que la
 - [ ] Probar si la Edge Function puede conectarse con certificado de cliente; si no, el servicio en Node
 - [x] Estados, envío por lote, consulta cada 10 min, refirma pasadas 70 h, avisos al administrador
 - [x] Cancelación (48 h) e inutilización en la pantalla del administrador
-- [ ] Aplicar `db/10`–`db/13` y desplegar `sifen`
+- [x] Aplicar `db/10`–`db/14` y desplegar `cuentas` y `sifen`
 
 ### Con certificado real y habilitación en Marangatu
 - [ ] Conectarse a los 6 servicios de prueba
@@ -229,11 +229,11 @@ El WSDL se pide agregando `?wsdl`. En el PDF del Manual, la dirección de prueba
 
 ## 11. Puesta en marcha
 
-1. Aplicar `db/13_sifen.sql` (después de `db/10`–`db/12`).
+1. ~~Aplicar `db/10`–`db/14`~~ (hecho).
 2. Pasar el certificado `.p12` a PEM, en la computadora del dueño y sin subirlo a ningún lado:
    `openssl pkcs12 -in cert.p12 -clcerts -nokeys -out cert.pem` y `openssl pkcs12 -in cert.p12 -nocerts -nodes -out clave.pem`.
    Borrar los PEM después de cargarlos.
 3. Cargar los secretos de la función (sección 3) en Supabase → Edge Functions → Secrets, y desplegar `sifen`.
-4. En Supabase → Vault, crear `sifen_url` (la dirección de la función) y `sifen_cron` (el mismo valor que `SIFEN_CRON`).
+4. ~~Vault `sifen_url` y `sifen_cron`, y el secreto `SIFEN_CRON`~~ (hecho).
 5. En la web, Gestión → Factura electrónica: «Datos para la DNIT» (ambiente en Pruebas) y «Timbrado electrónico».
 6. Hacer la batería de la Guía de Pruebas. Recién después, ambiente en Producción con el CSC real.

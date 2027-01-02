@@ -138,6 +138,23 @@ export interface Datos {
   historial(desde: string, hasta: string, texto: string): Promise<FacturaHis[]>;
   verFactura(id: string): Promise<FacturaVer>;
 
+  // ---- Factura electrónica (SIFEN, db/13) ----
+  /** Los documentos electrónicos de una factura (ella y sus notas de crédito), con el XML firmado para el KuDE. */
+  sifenKude(facturaId: string): Promise<DocSifen[]>;
+  /** Pide a la Edge Function que firme lo pendiente (apenas se emite). Si no puede, lo hace el trabajo automático. */
+  sifenFirmar(): Promise<void>;
+  sifenResumen(): Promise<ResumenSifen | null>;
+  /** Lo que necesita atención y lo de los últimos 3 días; o todo lo de un estado. */
+  sifenLista(estado: EstadoSifen | null): Promise<DocSifenAdm[]>;
+  sifenReintentar(id: number): Promise<void>;
+  sifenReintentarEvento(id: number): Promise<void>;
+  sifenCorregirCliente(id: number, ruc: string, nombre: string): Promise<void>;
+  sifenInutilizar(timbradoId: number, tipo: 1 | 5, desde: number, hasta: number, motivo: string): Promise<void>;
+  datosSifen(): Promise<DatosSifen>;
+  guardarDatosSifen(d: DatosSifen): Promise<void>;
+  timbrados(): Promise<TimbradoE[]>;
+  crearTimbradoElectronico(t: { numero: string; establecimiento: string; punto: string; inicio: string; serie: string; siguiente: number }): Promise<void>;
+
   // ---- Seguridad (administrador) ----
   actividad(): Promise<Actividad[]>;
   sesiones(): Promise<Sesion[]>;
@@ -408,6 +425,32 @@ export interface FacturaHis { id: string; dia: string; numero: string; cliente: 
 export interface FacturaVer extends FacturaHis {
   ruc: string | null; razonSocial: string | null; direccion: string | null; telefono: string | null; pedido: number | null;
   items: { nombre: string; cantidad: number; total: number }[]; devuelto: number; credito: number; motivoAnulada: string | null;
+}
+
+// ---- Factura electrónica (SIFEN) ----
+export type EstadoSifen = 'por_firmar' | 'firmado' | 'enviado' | 'aprobado' | 'rechazado' | 'por_cancelar' | 'cancelado' | 'por_inutilizar' | 'inutilizado';
+export type AmbienteSifen = 'apagado' | 'prueba' | 'produccion';
+/** tipo 1 factura, 5 nota de crédito. xml: el rDE firmado (null mientras no se firma). */
+export interface DocSifen {
+  id: number; tipo: 1 | 5; numero: string; estado: EstadoSifen; cdc: string | null; qr: string | null; xml: string | null;
+  emitido: string; ambiente: AmbienteSifen; cdcFactura: string | null;
+}
+export interface DocSifenAdm {
+  id: number; tipo: 1 | 5; numero: string; estado: EstadoSifen; cdc: string | null; dia: string; hora: string;
+  cliente: string; ruc: string; total: number; facturaId: string; facturaNumero: string;
+  mensajes: { codigo: string; mensaje: string }[]; error: string | null; intentos: number;
+  eventos: { id: number; tipo: 'cancelacion' | 'inutilizacion'; estado: 'pendiente' | 'aprobado' | 'rechazado'; mensaje: string }[];
+}
+export interface ResumenSifen { ambiente: AmbienteSifen; rechazados: number; atrasados: number; pendientes: number; eventosRechazados: number }
+/** Lo que pide SIFEN del emisor (negocio, db/13). Los códigos son los de las tablas de la DNIT. */
+export interface DatosSifen {
+  ambiente: AmbienteSifen; razonSocial: string; nombreFantasia: string; tipoContribuyente: 1 | 2 | null; numeroCasa: string;
+  departamentoCodigo: string; departamento: string; distritoCodigo: string; distrito: string; ciudadCodigo: string; ciudad: string;
+  correo: string; actividadCodigo: string; actividad: string; plazoCredito: string;
+}
+export interface TimbradoE {
+  id: number; numero: string; establecimiento: string; punto: string; electronico: boolean; inicio: string | null; serie: string | null;
+  siguiente: number; ncSiguiente: number; activo: boolean; venceEl: string;
 }
 
 // ---- Seguridad ----

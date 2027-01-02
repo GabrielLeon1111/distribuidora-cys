@@ -9,6 +9,7 @@ import {
   ErrorCys, type Actividad, type Aviso, type CierreCaja, type Cuenta, type Datos, type DocDevolucion, type Empleado,
   type EstadoFactura, type FacturaHis, type Gasto, type GrupoActividad, type LineaFactura, type LineaPedido, type Metodo,
   type Negocio, type PedidoAdm, type PedidoFact, type Permiso, type Producto, type ProductoInv, type Rol,
+  type DatosSifen, type DocSifen, type DocSifenAdm, type TimbradoE,
 } from './tipos';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -342,6 +343,82 @@ export const datosSupabase: Datos = {
       credito: pagos.filter((p: F) => p.metodo === 'credito_a_favor').reduce((t: number, p: F) => t + n(p.monto), 0),
       motivoAnulada: f.anulada_motivo ?? null,
     };
+  },
+
+  // ---------- Factura electrónica (SIFEN) ----------
+  async sifenKude(facturaId) {
+    const l = await rpc<F[] | null>('sifen_kude', { p_factura: facturaId });
+    return (l ?? []).map((d: F): DocSifen => ({
+      id: n(d.id), tipo: n(d.tipo_de) === 5 ? 5 : 1, numero: d.numero, estado: d.estado, cdc: d.cdc ?? null, qr: d.qr ?? null, xml: d.xml ?? null,
+      emitido: d.emitido_en, ambiente: d.ambiente, cdcFactura: d.cdc_factura ?? null,
+    }));
+  },
+  async sifenFirmar() {
+    // Lo pendiente lo firma igual el trabajo automático: si ahora no se puede, no se avisa.
+    try { await sb().functions.invoke('sifen', { body: { accion: 'firmar' } }); } catch { /* sin conexión */ }
+  },
+  async sifenResumen() {
+    const r = await rpc<F | null>('sifen_resumen');
+    return r && { ambiente: r.ambiente, rechazados: n(r.rechazados), atrasados: n(r.atrasados), pendientes: n(r.pendientes), eventosRechazados: n(r.eventos_rechazados) };
+  },
+  async sifenLista(estado) {
+    const l = await rpc<F[]>('sifen_lista', { p_estado: estado, p_limite: 200 });
+    return (l ?? []).map((d: F): DocSifenAdm => ({
+      id: n(d.id), tipo: n(d.tipo_de) === 5 ? 5 : 1, numero: d.numero, estado: d.estado, cdc: d.cdc ?? null, dia: dia(d.emitido_en), hora: hh(d.emitido_en),
+      cliente: d.cliente, ruc: d.ruc, total: n(d.total), facturaId: d.factura_id, facturaNumero: d.factura_numero,
+      mensajes: d.mensajes ?? [], error: d.error ?? null, intentos: n(d.intentos),
+      eventos: (d.eventos ?? []).map((e: F) => ({ id: n(e.id), tipo: e.tipo, estado: e.estado,
+        mensaje: e.respuesta?.error ?? (e.respuesta?.mensajes ?? []).map((m: F) => `${m.codigo} ${m.mensaje}`).join(' · ') })),
+    }));
+  },
+  async sifenReintentar(id) { await rpc('sifen_reintentar', { p_id: id }); },
+  async sifenReintentarEvento(id) { await rpc('sifen_reintentar_evento', { p_id: id }); },
+  async sifenCorregirCliente(id, ruc, nombre) { await rpc('sifen_corregir_cliente', { p_id: id, p_ruc: ruc.trim(), p_nombre: nombre.trim() }); },
+  async sifenInutilizar(timbradoId, tipo, desde, hasta, motivo) {
+    await rpc('sifen_inutilizar', { p_timbrado: timbradoId, p_tipo_de: tipo, p_desde: desde, p_hasta: hasta, p_motivo: motivo.trim() });
+  },
+  async datosSifen() {
+    const x = await q<F>(sb().from('negocio').select('*').single());
+    const a = (x.actividades ?? [])[0] ?? {};
+    const t = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+    return {
+      ambiente: x.sifen_ambiente ?? 'apagado', razonSocial: t(x.razon_social), nombreFantasia: t(x.nombre_fantasia), tipoContribuyente: x.tipo_contribuyente ?? null,
+      numeroCasa: t(x.numero_casa), departamentoCodigo: t(x.departamento_codigo), departamento: t(x.departamento), distritoCodigo: t(x.distrito_codigo),
+      distrito: t(x.distrito), ciudadCodigo: t(x.ciudad_codigo), ciudad: t(x.ciudad), correo: t(x.correo), actividadCodigo: t(a.codigo), actividad: t(a.descripcion),
+      plazoCredito: t(x.plazo_credito),
+    };
+  },
+  async guardarDatosSifen(d: DatosSifen) {
+    const ent = (v: string) => (v.trim() ? Number(v) : null);
+    if ([d.departamentoCodigo, d.distritoCodigo, d.ciudadCodigo].some(v => v.trim() && !/^\d{1,5}$/.test(v.trim()))) throw new ErrorCys('CODIGO_DE_LUGAR_NO_VALIDO');
+    if (d.correo.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.correo.trim())) throw new ErrorCys('CORREO_NO_VALIDO');
+    const x = await q<F>(sb().from('negocio').select('id').single());
+    await q(sb().from('negocio').update({
+      sifen_ambiente: d.ambiente, razon_social: vacio(d.razonSocial), nombre_fantasia: vacio(d.nombreFantasia), tipo_contribuyente: d.tipoContribuyente,
+      numero_casa: d.numeroCasa.trim() || '0', departamento_codigo: ent(d.departamentoCodigo), departamento: vacio(d.departamento),
+      distrito_codigo: ent(d.distritoCodigo), distrito: vacio(d.distrito), ciudad_codigo: ent(d.ciudadCodigo), ciudad: vacio(d.ciudad),
+      correo: vacio(d.correo), plazo_credito: d.plazoCredito.trim() || '30 días',
+      actividades: d.actividadCodigo.trim() ? [{ codigo: d.actividadCodigo.trim(), descripcion: d.actividad.trim() }] : [],
+    }).eq('id', x.id));
+  },
+  async timbrados() {
+    const l = await q(sb().from('timbrados').select('*').order('id', { ascending: false }));
+    return l.map((t: F): TimbradoE => ({
+      id: n(t.id), numero: t.numero, establecimiento: t.establecimiento, punto: t.punto, electronico: !!t.electronico, inicio: t.inicio ?? null,
+      serie: t.serie ?? null, siguiente: n(t.siguiente), ncSiguiente: n(t.nc_siguiente), activo: !!t.activo, venceEl: t.vence_el,
+    }));
+  },
+  async crearTimbradoElectronico(t) {
+    if (!/^\d{8}$/.test(t.numero) || !/^\d{3}$/.test(t.establecimiento) || !/^\d{3}$/.test(t.punto) || !/^\d{4}-\d{2}-\d{2}$/.test(t.inicio)) throw new ErrorCys('TIMBRADO_NO_VALIDO');
+    if (t.serie && !/^[A-Z]{2}$/.test(t.serie)) throw new ErrorCys('TIMBRADO_NO_VALIDO');
+    if (!Number.isInteger(t.siguiente) || t.siguiente < 1 || t.siguiente > 9999999) throw new ErrorCys('TIMBRADO_NO_VALIDO');
+    // El timbrado electrónico no vence: se carga hasta el último número y sin fecha de fin
+    await q(sb().from('timbrados').insert({
+      numero: t.numero, establecimiento: t.establecimiento, punto: t.punto, desde: 1, hasta: 9999999, siguiente: t.siguiente,
+      vence_el: '9999-12-31', electronico: true, inicio: t.inicio, serie: t.serie || null,
+    }));
+    // desde ahora se factura con el electrónico: el de papel deja de usarse (db/03 toma el primero activo)
+    await q(sb().from('timbrados').update({ activo: false }).eq('activo', true).eq('electronico', false));
   },
 
   // ---------- Seguridad ----------

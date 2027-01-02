@@ -8,6 +8,7 @@ import {
 } from '../datos';
 import { mensaje } from '../errores';
 import { Modal } from '../marco/Modal';
+import { useElectronica, VistaKude } from '../marco/Kude';
 import { foto } from './fotos';
 import { DEN, MET, METODO, SN, enGs, fino, gs, norm, nu, nuevoId, plu } from './util';
 
@@ -75,7 +76,7 @@ type Dlg =
   | { k: 'aviso'; t: string; x: string } | { k: 'buscar' } | { k: 'nuevo' } | { k: 'vaciar' }
   | { k: 'venta'; v: VentaHecha; met: string; recibido: number; efectivo: boolean }
   | { k: 'retiro' } | { k: 'retiroOk'; id: number; monto: number }
-  | { k: 'anular'; l: FacturaDeCaja[] } | { k: 'pausa' } | { k: 'cierre' };
+  | { k: 'anular'; l: FacturaDeCaja[] } | { k: 'pausa' } | { k: 'cierre' } | { k: 'kude'; facturaId: string };
 
 const formas = (p: Producto): Op[] => [
   { p, f: null, u: 1, precio: p.precio, t: p.unidad || 'unidad' },
@@ -180,6 +181,7 @@ function Pos({ cuenta, caja, negocio, alCerrar }: { cuenta: Cuenta; caja: CajaAb
       });
       const efectivo = !!pagar && met === 'Efectivo';
       const recibido = efectivo ? rec : pagar;
+      void datos.sifenFirmar();   // factura electrónica: que quede firmada para imprimirla con su QR
       setDlg({ k: 'venta', v, met: pagar ? met : 'Crédito a favor', recibido, efectivo });
       limpia(); cargar();
     } catch (e) {
@@ -431,8 +433,11 @@ function Ventana(x: {
           <div className="par">Pago <b>{met}</b></div>
           {efectivo ? <div className="par">Recibido <b>{gs(recibido)} Gs.</b></div> : null}</div>
         {efectivo ? <div className={`vto ${recibido > t ? 'vue' : ''}`}>{recibido > t ? 'Entregá de vuelto (Gs.)' : 'Sin vuelto'}<b style={largo(recibido - t)}>{gs(recibido - t)}</b></div> : null}
-        <div className="pie"><button className="b p" data-af="" onClick={cerrar}>Nueva venta <kbd>Enter</kbd></button></div></>;
+        <div className="pie"><ImprimirFactura id={v.facturaId} ir={x.ir} /><button className="b p" data-af="" onClick={cerrar}>Nueva venta <kbd>Enter</kbd></button></div></>;
     }
+
+    case 'kude':
+      return <VistaKude facturaId={dlg.facturaId} cerrar={cerrar} />;
 
     case 'retiro':
       return <form id="fr" onSubmit={enviar(async () => {
@@ -512,4 +517,9 @@ function Comprobante({ r }: { r: Retiro }) {
       <tr><th>Se lo lleva</th><td>{r.entregadoA}</td></tr></tbody></table>
     <div className="fir"><div><span />Firma de {r.cajero}<small>Entrega</small></div><div><span />Firma de {r.entregadoA}<small>Recibe</small></div></div>
   </div>;
+}
+
+/** Factura electrónica: el KuDE se imprime si el cliente lo pide (con timbrado de papel no aparece). */
+function ImprimirFactura({ id, ir }: { id: string; ir: (d: Dlg) => void }) {
+  return useElectronica(id) ? <button className="b" onClick={() => ir({ k: 'kude', facturaId: id })}>Imprimir factura</button> : null;
 }

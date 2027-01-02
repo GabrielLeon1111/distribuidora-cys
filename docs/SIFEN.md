@@ -8,13 +8,14 @@ Está escrito a partir del Manual Técnico v150, las Notas Técnicas 001 a 027, 
 | Parte | Estado |
 |---|---|
 | Documentación oficial | Copiada en `Downloads/CyS_para_Codex/SIFEN-documentacion/`, fuera del repo. El MD5 del Manual coincide con el oficial. |
-| CDC, dígito verificador, código de seguridad | Hecho y probado: [`supabase/functions/_sifen/cdc.ts`](../supabase/functions/_sifen/cdc.ts) |
-| Dirección y hash del QR | Hecho y probado: [`supabase/functions/_sifen/qr.ts`](../supabase/functions/_sifen/qr.ts) |
-| IVA por ítem y totales (Nota Técnica 013) | Hecho y probado: [`supabase/functions/_sifen/montos.ts`](../supabase/functions/_sifen/montos.ts) |
-| XML, firma, envío, eventos, KuDE | Por hacer (sección 8) |
-| Base de datos (`db/13`) | Por escribir cuando se respondan las decisiones de la sección 4 |
+| CDC, DV, código de seguridad, QR, IVA y totales | Hecho y probado (`_sifen/cdc.ts`, `qr.ts`, `montos.ts`) |
+| XML de factura y NC, firma, eventos, SOAP y lotes | Hecho (`_sifen/de.ts`, `firma.ts`, `eventos.ts`, `soap.ts`). Valida contra los XSD de nov-2026 y la firma se verifica con xml-crypto. |
+| Base de datos | `db/13_sifen.sql` escrito y probado en una base local. **Falta aplicarlo en Supabase.** |
+| Edge Function `sifen` | Escrita (`supabase/functions/sifen/`). **Falta desplegarla** y probar la conexión con certificado de cliente. |
+| Web | KuDE en pantalla, en PDF e impreso (caja, cobro e historial). Pantalla «Factura electrónica» del administrador (Gestión). |
+| Certificado real, CSC, timbrado electrónico | Los tiene que dar el negocio (sección 5). |
 
-Pruebas: `node --test supabase/functions/_sifen/sifen.test.ts` (Node 24, sin instalar nada).
+Pruebas: `node --test supabase/functions/_sifen/*.test.ts` (Node 24, sin instalar nada).
 Usan los ejemplos del Manual: el CDC `0144 4444 0170 0100 1001 4528 2201 7012 5158 7326 0988`, el dígito verificador de los RUC y el hash del QR con el CSC de pruebas.
 
 ## 2. Documentación
@@ -35,14 +36,14 @@ Todo lo de SIFEN corre en el servidor. La web y la app nunca ven el certificado 
 
 - Una Edge Function nueva, `sifen`, con el código de `supabase/functions/_sifen/`.
 - Secretos de la función (nunca en la base ni en el repo):
-  - `SIFEN_AMBIENTE` (`prueba` o `produccion`)
-  - `SIFEN_CERT_P12` (el certificado en base64)
-  - `SIFEN_CERT_CLAVE`
-  - `SIFEN_ID_CSC`
-  - `SIFEN_CSC`
+  - `SIFEN_CERT_PEM`, `SIFEN_CLAVE_PEM`: el certificado y su clave en PEM (sección 11)
+  - `SIFEN_ID_CSC`, `SIFEN_CSC`
+  - `SIFEN_CRON`: clave larga al azar (32 letras o más) para que la tarea periódica llame a la función
+  - `ORIGENES`: las direcciones de la web, igual que en `cuentas`
+- El ambiente (apagado, pruebas, producción) se elige en la pantalla del administrador (`negocio.sifen_ambiente`).
 - La conexión con SIFEN es SOAP 1.2 sobre TLS 1.2 con **autenticación mutua**: el mismo certificado firma el XML y abre la conexión.
 - **Primera tarea técnica: confirmar que la Edge Function puede abrir esa conexión con certificado de cliente.** La forma de hacerlo es `Deno.createHttpClient({ cert, key })`. Si el entorno de Supabase no lo permite, el envío pasa a un servicio chico en Node, con las mismas funciones de `_sifen/`, y la Edge Function solo firma.
-- Tareas periódicas con `pg_cron` + `pg_net`, que llaman a la función: enviar lo pendiente y consultar los lotes.
+- Tarea `pg_cron` + `pg_net` cada 5 minutos (solo si el ambiente no está apagado) que llama a `sifen` → `trabajar`: firma lo pendiente, consulta lotes y sueltos, envía y manda los eventos.
 
 ### Flujo de una factura
 
@@ -65,7 +66,7 @@ Todo lo de SIFEN corre en el servidor. La web y la app nunca ven el certificado 
    - aprobado con observación
    - rechazado: se corrige y se reenvía con el mismo CDC si el cambio no altera el CDC (Manual §6.5). Si lo altera, se inutiliza el número y se emite otra factura.
 
-Estados por documento: `por_firmar → firmado → enviado → aprobado | observado | rechazado`, más `cancelado` por evento.
+Estados por documento: `por_firmar → firmado → enviado → aprobado | rechazado`, más `por_cancelar → cancelado` y `por_inutilizar → inutilizado` por evento. «Aprobado con observación» cuenta como aprobado y guarda el mensaje.
 
 ### Reglas que el programa tiene que respetar
 
@@ -79,26 +80,27 @@ Estados por documento: `por_firmar → firmado → enviado → aprobado | observ
 | Firma: XML-DSig enveloped, RSA-SHA256, canonicalización exclusiva `http://www.w3.org/2001/10/xml-exc-c14n#`. | Manual §7.6, NT 016 |
 | Hora: sincronizar con `aravo1.set.gov.py` / `aravo2.set.gov.py`. | Manual §7.11 |
 
-## 4. Decisiones que cambian reglas de CyS (hay que responderlas antes de `db/13`)
+## 4. Decisiones que cambian reglas de CyS (tomadas; están en `db/13`)
 
 1. **Anular una factura.**
    - En SIFEN, una factura aprobada solo se cancela por evento dentro de las **48 h** desde la aprobación.
    - Después de eso, la única forma es una **nota de crédito**.
-   - Propuesta: `anular_factura` sigue igual dentro de las 48 h (manda el evento de cancelación). Pasado ese plazo, rechaza con `PASO_EL_PLAZO_PARA_ANULAR` y se usa devolución.
+   - `anular_factura` sigue igual dentro de las 48 h (manda el evento de cancelación). Pasado ese plazo, rechaza con `PASO_EL_PLAZO_PARA_ANULAR` y se usa devolución.
+   - Mientras la DNIT no respondió, rechaza con `ESPERA_LA_RESPUESTA_DE_SIFEN`. Si nunca se aprobó (sin firmar, firmada o rechazada), el número se inutiliza.
 2. **Devoluciones → nota de crédito electrónica.**
    - Cada `registrar_devolucion` genera una NC (tipo 5, motivo 2 "Devolución") asociada al CDC de la factura, con los ítems devueltos.
-   - **La NC no puede ser a un receptor sin nombre** (NT 010): para devolver una venta de caja "sin nombre" hay que identificar al cliente. Hoy CyS lo permite devolviendo dinero.
+   - **La NC no puede ser a un receptor sin nombre** (NT 010): para devolver una venta de caja "sin nombre" hay que identificar al cliente (`LA_NOTA_DE_CREDITO_NECESITA_CLIENTE`). Solo se hace NC de facturas aprobadas (`LA_FACTURA_NO_ESTA_APROBADA_EN_SIFEN`).
 3. **Venta sin nombre.**
    - Se manda como "innominado", solo para consumidor final.
-   - **Prohibido desde 7.000.000 Gs.** de total (NT 024). `vender_en_caja` tiene que rechazarla con un código, p. ej. `FALTA_EL_CLIENTE_POR_EL_MONTO`.
+   - **Prohibido desde 7.000.000 Gs.** de total (NT 024). La base la rechaza con `FALTA_EL_CLIENTE_POR_EL_MONTO`. Un RUC con DV mal rechaza con `RUC_DEL_CLIENTE_NO_VALIDO`.
 4. **Condición de la operación.**
    - Venta en caja (pagada) → contado, con el detalle del pago. Los métodos de CyS se traducen así:
      - efectivo → 1
      - transferencia → 5
      - tarjeta de débito → 4
      - tarjeta de crédito → 3
-     - crédito a favor → falta definirlo con el contador: 11 "Pago por anticipo" o 99 "Otro".
-   - Factura de pedido (queda por cobrar) → crédito a plazo. **Falta definir el plazo** que se informa: 7 días, 30 días u otro.
+     - crédito a favor → 14 "Compensación" (confirmar con el contador)
+   - Factura de pedido (queda por cobrar) → crédito a plazo. El plazo se configura en «Datos para la DNIT» (30 días por defecto).
 5. **Formas de venta (docena de 12, etc.).**
    - La tabla de unidades del Manual no las trae, pero el XSD (`Unidades_Medida`) sí:
      - 77 Unidad
@@ -108,7 +110,7 @@ Estados por documento: `por_firmar → firmado → enviado → aprobado | observ
      - 133 Paquete
      - 134 Bolsa
      - 137 Fardo
-   - Propuesta: cada forma del producto guarda su código. La línea va con la cantidad de formas, el precio de la forma y la unidad de la forma (p. ej. 2 docenas × 100.000, código 113). Sin decimales y tal como figura en la factura de CyS.
+   - Cada producto y cada forma guarda su código (`unidad_sifen`). La línea va con la cantidad de formas, el precio de la forma y la unidad de la forma (p. ej. 2 docenas × 100.000, código 113). Sin decimales y tal como figura en la factura de CyS.
    - Confirmar con el prevalidador.
 6. **Timbrado electrónico.**
    - Es uno nuevo, distinto del preimpreso. Trae número, fecha de inicio, establecimiento y punto. No tiene rango ni vencimiento como el de papel.
@@ -127,7 +129,7 @@ Estados por documento: `por_firmar → firmado → enviado → aprobado | observ
 - El CSC y su IdCSC (los entrega la DNIT). En pruebas se usan los fijos: 0001 → `ABCD0000000000000000000000000000`.
 - El certificado cualificado (.p12) con el RUC del negocio y uso `clientAuth`, y su clave. Se cargan como secretos, nunca por la web.
 
-## 6. Base de datos (propuesta para `db/13_sifen.sql`)
+## 6. Base de datos (`db/13_sifen.sql`; la tabla es el plan original, ver el archivo)
 
 | Tabla | Qué se agrega |
 |---|---|
@@ -191,14 +193,15 @@ Se puede tomar como punto de partida para la firma. Igual hay que revisar que la
 - [x] Leer Manual, Notas 001–027 y guías
 - [x] CDC, dígito verificador, código de seguridad, QR, IVA y totales, con pruebas
 - [ ] Bajar la Nota Técnica 028 y los XSD vigentes; revisar si cambian algo de la sección 7
-- [ ] Responder las decisiones de la sección 4 y escribir `db/13_sifen.sql`
-- [ ] Armar el XML de factura y de nota de crédito, y validarlo contra los XSD sin conexión
+- [x] Responder las decisiones de la sección 4 y escribir `db/13_sifen.sql`
+- [x] Armar el XML de factura y de nota de crédito, y validarlo contra los XSD sin conexión
 - [ ] Probar el XML en el prevalidador: `https://ekuatia.set.gov.py/prevalidador/`
-- [ ] Firma con un certificado de prueba generado localmente (RSA 2048, SHA-256, exc-c14n), partiendo de lo de la sección 8
-- [ ] KuDE en PDF según Manual §13, con el QR. Reemplaza la impresión actual de la factura. Medida mínima del QR: 25 mm
+- [x] Firma con un certificado de prueba generado localmente (RSA 2048, SHA-256, exc-c14n), propia, sin las librerías de la sección 8
+- [x] KuDE en PDF según Manual §13, con el QR (30 mm)
 - [ ] Probar si la Edge Function puede conectarse con certificado de cliente; si no, el servicio en Node
-- [ ] Estados, envío por lote, consulta cada 10 min, reintentos dentro de las 72 h, alertas al administrador
-- [ ] Cancelación (48 h) e inutilización en la pantalla del administrador
+- [x] Estados, envío por lote, consulta cada 10 min, refirma pasadas 70 h, avisos al administrador
+- [x] Cancelación (48 h) e inutilización en la pantalla del administrador
+- [ ] Aplicar `db/10`–`db/13` y desplegar `sifen`
 
 ### Con certificado real y habilitación en Marangatu
 - [ ] Conectarse a los 6 servicios de prueba
@@ -224,3 +227,14 @@ Se puede tomar como punto de partida para la firma. Igual hay que revisar que la
 
 El WSDL se pide agregando `?wsdl`. En el PDF del Manual, la dirección de prueba de siRecepDE tiene un error (`recibe.wsd`).
 `siConsRUC` sirve para completar el tipo de contribuyente y la razón social del cliente a partir del RUC.
+
+## 11. Puesta en marcha
+
+1. Aplicar `db/13_sifen.sql` (después de `db/10`–`db/12`).
+2. Pasar el certificado `.p12` a PEM, en la computadora del dueño y sin subirlo a ningún lado:
+   `openssl pkcs12 -in cert.p12 -clcerts -nokeys -out cert.pem` y `openssl pkcs12 -in cert.p12 -nocerts -nodes -out clave.pem`.
+   Borrar los PEM después de cargarlos.
+3. Cargar los secretos de la función (sección 3) en Supabase → Edge Functions → Secrets, y desplegar `sifen`.
+4. En Supabase → Vault, crear `sifen_url` (la dirección de la función) y `sifen_cron` (el mismo valor que `SIFEN_CRON`).
+5. En la web, Gestión → Factura electrónica: «Datos para la DNIT» (ambiente en Pruebas) y «Timbrado electrónico».
+6. Hacer la batería de la Guía de Pruebas. Recién después, ambiente en Producción con el CSC real.

@@ -8,6 +8,7 @@ import {
   type PedidoPrep, type LineaPedido, type MotivoFalta, type PedidoAdmVer,
   type ProductoInv, type Movimiento, type TipoMovimiento,
   type Gasto, type RetiroARevisar, type Empleado, type FacturaHis, type Actividad, type CierreCaja, type PedidoFact, type FacturaCobro, type DocDevolucion, type GrupoActividad, type Sesion, type EstadoEmpleado, type Permiso, type DatosEmpleado, type ClienteAdm,
+  type DatosSifen, type DocSifen, type DocSifenAdm, type EstadoSifen, type TimbradoE,
 } from './tipos';
 
 type CuentaP = Cuenta & { clave: string; estado: EstadoEmpleado; telefono: string | null; correo: string | null; quitados: Permiso[]; ultimaVez: string | null };
@@ -574,6 +575,70 @@ function todosLosPedidos(): PedidoAdmVer[] {
   });
   return [...deHoy, ...viejos].sort((a, b) => b.dia.localeCompare(a.dia) || b.numero - a.numero);
 }
+
+// ---- Factura electrónica (SIFEN): un XML de muestra con la misma forma que el firmado, para ver el KuDE ----
+const TEXTO_PRUEBA = 'DOCUMENTO ELECTRÓNICO SIN VALOR COMERCIAL NI FISCAL - GENERADO EN AMBIENTE DE PRUEBA';
+let SIFEN_DATOS: DatosSifen = {
+  ambiente: 'prueba', razonSocial: 'Distribuidora CyS', nombreFantasia: '', tipoContribuyente: 2, numeroCasa: '0',
+  departamentoCodigo: '9', departamento: 'PARAGUARI', distritoCodigo: '', distrito: '', ciudadCodigo: '1', ciudad: 'CARAPEGUA',
+  correo: 'ventas@ejemplo.com', actividadCodigo: '46900', actividad: 'VENTA AL POR MAYOR NO ESPECIALIZADA', plazoCredito: '30 días',
+};
+const TIMBRADOS: TimbradoE[] = [{ id: 1, numero: '12345678', establecimiento: '001', punto: '001', electronico: true, inicio: '2026-12-01', serie: null, siguiente: 10235, ncSiguiente: 3, activo: true, venceEl: '9999-12-31' }];
+interface DocP { id: number; facturaId: string; tipo: 1 | 5; numero: string; estado: EstadoSifen; mensajes: { codigo: string; mensaje: string }[]; ruc: string | null; nombre: string | null; eventos: DocSifenAdm['eventos'] }
+const DOCS = new Map<string, DocP>();
+let idDoc = 1;
+const dv11 = (x: string) => { let k = 2, t = 0; for (let i = x.length - 1; i >= 0; i--) { t += +x[i] * k; k = k >= 11 ? 2 : k + 1; } const r = t % 11; return r > 1 ? 11 - r : 0; };
+const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function docDe(f: FacP): DocP {
+  let d = DOCS.get(f.id);
+  if (!d) {
+    const viejo = f.dia < atrasP(2);
+    d = { id: idDoc++, facturaId: f.id, tipo: 1, numero: f.numero, estado: f.estado === 'anulada' ? (viejo ? 'inutilizado' : 'cancelado') : viejo ? 'aprobado' : 'enviado', mensajes: [], ruc: null, nombre: null, eventos: [] };
+    DOCS.set(f.id, d);
+  }
+  return d;
+}
+const atrasP = (n: number) => { const x = new Date(); x.setDate(x.getDate() - n); return isoDe(x); };
+function cdcDe(f: FacP, tipo: number) {
+  const b = `${String(tipo).padStart(2, '0')}80000005` + '6' + f.numero.replace(/-/g, '') + '2' + f.dia.replace(/-/g, '') + '1' + String(100000000 + (parseInt(f.id.replace(/\D/g, '') || '7') * 7919) % 899999999).slice(0, 9);
+  return b + dv11(b);
+}
+function xmlDe(f: FacP, d: DocP): string {
+  const cdc = cdcDe(f, d.tipo), cl = CLIENTES.find(x => x.id === f.clienteId);
+  const ruc = d.ruc ?? cl?.ruc ?? null, nombre = d.nombre ?? cl?.razonSocial ?? cl?.nombre ?? null;
+  const its = d.tipo === 5 ? f.items.filter(i => i.devuelto > 0).map(i => ({ ...i, cantidad: i.devuelto })) : f.items;
+  const sub = (t: number) => its.filter(i => i.p.iva === t).reduce((s, i) => s + i.cantidad * i.precio, 0);
+  const total = sub(0) + sub(5) + sub(10), i5 = sub(5) / 21, i10 = sub(10) / 11;
+  const rec = !ruc ? '<iNatRec>2</iNatRec><iTipIDRec>5</iTipIDRec><dNumIDRec>0</dNumIDRec><dNomRec>Sin Nombre</dNomRec>'
+    : ruc.includes('-') ? `<iNatRec>1</iNatRec><dRucRec>${ruc.split('-')[0]}</dRucRec><dDVRec>${ruc.split('-')[1]}</dDVRec><dNomRec>${esc(nombre ?? '')}</dNomRec>`
+    : `<iNatRec>2</iNatRec><iTipIDRec>1</iTipIDRec><dNumIDRec>${ruc}</dNumIDRec><dNomRec>${esc(nombre ?? '')}</dNomRec>`;
+  const cond = f.pedido === null || f.usado >= totalF(f) ? '<gCamCond><iCondOpe>1</iCondOpe><dDCondOpe>Contado</dDCondOpe></gCamCond>'
+    : `<gCamCond><iCondOpe>2</iCondOpe><dDCondOpe>Crédito</dDCondOpe><gPagCred><iCondCred>1</iCondCred><dDCondCred>Plazo</dDCondCred><dPlazoCre>${SIFEN_DATOS.plazoCredito}</dPlazoCre></gPagCred></gCamCond>`;
+  const items = its.map((i, k) => `<gCamItem><dCodInt>${i.p.codigo}</dCodInt><dDesProSer>${esc(k === 0 ? TEXTO_PRUEBA : nomItem(i))}</dDesProSer><dDesUniMed>${i.forma ? 'DOC' : 'UNI'}</dDesUniMed><dCantProSer>${i.cantidad}</dCantProSer>` +
+    `<gValorItem><dPUniProSer>${i.precio}</dPUniProSer><gValorRestaItem><dDescItem>0</dDescItem><dTotOpeItem>${i.cantidad * i.precio}</dTotOpeItem></gValorRestaItem></gValorItem><gCamIVA><dTasaIVA>${i.p.iva}</dTasaIVA></gCamIVA></gCamItem>`).join('');
+  const nc = d.tipo === 5 ? `<gCamNCDE><iMotEmi>2</iMotEmi><dDesMotEmi>Devolución</dDesMotEmi></gCamNCDE>` : '';
+  const aso = d.tipo === 5 ? `<gCamDEAsoc><iTipDocAso>1</iTipDocAso><dCdCDERef>${cdcDe(f, 1)}</dCdCDERef></gCamDEAsoc>` : '';
+  const qr = `https://ekuatia.set.gov.py/consultas-test/qr?nVersion=150&Id=${cdc}&cHashQR=muestra`;
+  const S = SIFEN_DATOS, nro = d.tipo === 5 ? `001-001-${String(d.id).padStart(7, '0')}` : f.numero;
+  return `<rDE xmlns="http://ekuatia.set.gov.py/sifen/xsd"><dVerFor>150</dVerFor><DE Id="${cdc}"><gTimb><iTiDE>${d.tipo}</iTiDE><dDesTiDE>${d.tipo === 5 ? 'Nota de crédito electrónica' : 'Factura electrónica'}</dDesTiDE>` +
+    `<dNumTim>${TIMBRADOS[0].numero}</dNumTim><dEst>${nro.slice(0, 3)}</dEst><dPunExp>${nro.slice(4, 7)}</dPunExp><dNumDoc>${nro.slice(8)}</dNumDoc><dFeIniT>${TIMBRADOS[0].inicio}</dFeIniT></gTimb>` +
+    `<gDatGralOpe><dFeEmiDE>${f.dia}T${f.hora}:00</dFeEmiDE><gOpeCom><iTipTra>1</iTipTra><dDesTipTra>Venta de mercadería</dDesTipTra><cMoneOpe>PYG</cMoneOpe></gOpeCom>` +
+    `<gEmis><dRucEm>80000005</dRucEm><dDVEmi>6</dDVEmi><dNomEmi>${esc(TEXTO_PRUEBA)}</dNomEmi><dDirEmi>${esc(NEGOCIO.direccion ?? '')}</dDirEmi><dNumCas>0</dNumCas>` +
+    `<dDesCiuEmi>${S.ciudad}</dDesCiuEmi><dTelEmi>0983000000</dTelEmi><dEmailE>${S.correo}</dEmailE><gActEco><cActEco>${S.actividadCodigo}</cActEco><dDesActEco>${esc(S.actividad)}</dDesActEco></gActEco></gEmis>` +
+    `<gDatRec>${rec}${cl?.direccion ? `<dDirRec>${esc(cl.direccion)}</dDirRec>` : ''}${cl?.telefono ? `<dTelRec>${esc(cl.telefono)}</dTelRec>` : ''}</gDatRec></gDatGralOpe>` +
+    `<gDtipDE>${d.tipo === 1 ? cond : nc}${items}</gDtipDE><gTotSub><dSubExe>${sub(0)}</dSubExe><dSub5>${sub(5)}</dSub5><dSub10>${sub(10)}</dSub10><dTotGralOpe>${total}</dTotGralOpe>` +
+    `<dIVA5>${i5.toFixed(8)}</dIVA5><dIVA10>${i10.toFixed(8)}</dIVA10><dTotIVA>${(i5 + i10).toFixed(8)}</dTotIVA></gTotSub>${aso}</DE><gCamFuFD><dCarQR>${esc(qr)}</dCarQR></gCamFuFD></rDE>`;
+}
+const docsDe = (f: FacP): { d: DocP; f: FacP }[] => {
+  const d = docDe(f), l = [{ d, f }];
+  if (f.items.some(i => i.devuelto > 0) && f.estado !== 'anulada') {
+    let nc = DOCS.get(f.id + ':nc');
+    if (!nc) { nc = { id: idDoc++, facturaId: f.id, tipo: 5, numero: '001-001-' + String(idDoc).padStart(7, '0'), estado: 'aprobado', mensajes: [], ruc: null, nombre: null, eventos: [] }; DOCS.set(f.id + ':nc', nc); }
+    l.push({ d: nc, f });
+  }
+  return l;
+};
+const firmado = (e: EstadoSifen) => e !== 'por_firmar';
 
 export const datosPrueba: Datos = {
   async sesion() { const c = yo(); return c ? publica(c) : null; },
@@ -1335,6 +1400,94 @@ export const datosPrueba: Datos = {
       items: f.items.map(i => ({ nombre: nomItem(i), cantidad: i.cantidad, total: i.cantidad * i.precio })),
       devuelto: f.items.reduce((t, i) => t + i.devuelto * i.precio, 0), credito: f.usado, motivoAnulada: f.motivo,
     };
+  },
+
+  // ---- Factura electrónica (SIFEN) ----
+  async sifenKude(facturaId) {
+    await espera();
+    const f = laFactura(facturaId);
+    if (f.pedido === null && yo()?.rol === 'vendedor') throw new ErrorCys('NO_AUTORIZADO');
+    return docsDe(f).map(({ d }): DocSifen => ({
+      id: d.id, tipo: d.tipo, numero: d.numero, estado: d.estado, cdc: firmado(d.estado) ? cdcDe(f, d.tipo) : null,
+      qr: null, xml: firmado(d.estado) ? xmlDe(f, d) : null, emitido: f.dia, ambiente: SIFEN_DATOS.ambiente, cdcFactura: d.tipo === 5 ? cdcDe(f, 1) : null,
+    }));
+  },
+  async sifenFirmar() {
+    await espera();
+    for (const d of DOCS.values()) if (d.estado === 'por_firmar') d.estado = 'enviado';
+  },
+  async sifenResumen() {
+    await espera();
+    if (yo()?.rol !== 'administrador') return null;
+    const l = [...DOCS.values()];
+    return { ambiente: SIFEN_DATOS.ambiente, rechazados: l.filter(d => d.estado === 'rechazado').length, atrasados: 0,
+      pendientes: l.filter(d => ['por_firmar', 'firmado', 'enviado', 'por_cancelar', 'por_inutilizar'].includes(d.estado)).length,
+      eventosRechazados: l.reduce((t, d) => t + d.eventos.filter(e => e.estado === 'rechazado').length, 0) };
+  },
+  async sifenLista(estado) {
+    await espera();
+    admin();
+    // las últimas facturas ya tienen su documento; para ver la pantalla, una rechazada por el RUC del cliente
+    const recientes = facturas().filter(f => f.dia >= atrasP(3));
+    recientes.forEach(docsDe);
+    const conRuc = recientes.find(f => f.clienteId && f.estado !== 'anulada' && DOCS.get(f.id)?.estado === 'enviado');
+    if (conRuc && ![...DOCS.values()].some(d => d.mensajes.length)) {
+      const d = DOCS.get(conRuc.id)!; d.estado = 'rechazado'; d.mensajes = [{ codigo: '1306', mensaje: 'RUC del receptor inexistente' }];
+    }
+    return [...DOCS.entries()].map(([k, d]) => ({ d, f: laFactura(k.replace(':nc', '')) }))
+      .filter(({ d, f }) => estado ? d.estado === estado : (!['aprobado', 'cancelado', 'inutilizado'].includes(d.estado) || f.dia >= atrasP(3)))
+      .sort((a, b) => b.f.dia.localeCompare(a.f.dia) || b.d.id - a.d.id)
+      .map(({ d, f }): DocSifenAdm => {
+        const cl = CLIENTES.find(x => x.id === f.clienteId);
+        return {
+          id: d.id, tipo: d.tipo, numero: d.numero, estado: d.estado, cdc: firmado(d.estado) ? cdcDe(f, d.tipo) : null, dia: f.dia, hora: f.hora,
+          cliente: d.nombre ?? f.cliente, ruc: d.ruc ?? cl?.ruc ?? '44444401-7', total: d.tipo === 5 ? totalF(f) - netoF(f) : totalF(f),
+          facturaId: f.id, facturaNumero: f.numero, mensajes: d.mensajes, error: null, intentos: d.estado === 'rechazado' ? 1 : 0, eventos: d.eventos,
+        };
+      });
+  },
+  async sifenReintentar(id) {
+    await espera(); admin();
+    const d = [...DOCS.values()].find(x => x.id === id);
+    if (!d || !['rechazado', 'firmado', 'por_firmar'].includes(d.estado)) throw new ErrorCys('ESE_DOCUMENTO_NO_SE_REINTENTA');
+    d.estado = 'enviado'; d.mensajes = [];
+  },
+  async sifenReintentarEvento(id) {
+    await espera(); admin();
+    const e = [...DOCS.values()].flatMap(d => d.eventos).find(x => x.id === id);
+    if (!e || e.estado !== 'rechazado') throw new ErrorCys('ESE_EVENTO_NO_SE_REINTENTA');
+    e.estado = 'pendiente';
+  },
+  async sifenCorregirCliente(id, ruc, nombre) {
+    await espera(); admin();
+    const d = [...DOCS.values()].find(x => x.id === id);
+    if (!nombre.trim()) throw new ErrorCys('FALTA_EL_NOMBRE');
+    if (!/^\d{5,8}(-\d)?$/.test(ruc.trim()) || (ruc.includes('-') && dv11(ruc.split('-')[0]) !== +ruc.split('-')[1])) throw new ErrorCys('RUC_DEL_CLIENTE_NO_VALIDO');
+    if (!d || d.estado !== 'rechazado') throw new ErrorCys('SOLO_SE_CORRIGE_LO_RECHAZADO');
+    d.ruc = ruc.trim(); d.nombre = nombre.trim(); d.estado = 'enviado'; d.mensajes = [];
+  },
+  async sifenInutilizar(timbradoId, tipo, desde, hasta, motivo) {
+    await espera(); admin();
+    const t = TIMBRADOS.find(x => x.id === timbradoId);
+    if (motivo.trim().length < 5) throw new ErrorCys('EL_MOTIVO_DEBE_TENER_ENTRE_5_Y_500_LETRAS');
+    if (!t || !(desde >= 1 && hasta >= desde && hasta < (tipo === 1 ? t.siguiente : t.ncSiguiente))) throw new ErrorCys('RANGO_NO_VALIDO');
+    if (tipo === 1 && facturas().some(f => { const x = +f.numero.slice(8); return x >= desde && x <= hasta && f.estado !== 'anulada'; })) throw new ErrorCys('HAY_NUMEROS_USADOS_EN_EL_RANGO');
+  },
+  async datosSifen() { await espera(); return { ...SIFEN_DATOS }; },
+  async guardarDatosSifen(d) {
+    await espera(); admin();
+    if ([d.departamentoCodigo, d.distritoCodigo, d.ciudadCodigo].some(v => v.trim() && !/^\d{1,5}$/.test(v.trim()))) throw new ErrorCys('CODIGO_DE_LUGAR_NO_VALIDO');
+    if (d.correo.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.correo.trim())) throw new ErrorCys('CORREO_NO_VALIDO');
+    SIFEN_DATOS = { ...d };
+  },
+  async timbrados() { await espera(); admin(); return TIMBRADOS.map(t => ({ ...t })); },
+  async crearTimbradoElectronico(t) {
+    await espera(); admin();
+    if (!/^\d{8}$/.test(t.numero) || !/^\d{3}$/.test(t.establecimiento) || !/^\d{3}$/.test(t.punto) || !/^\d{4}-\d{2}-\d{2}$/.test(t.inicio)
+        || (t.serie && !/^[A-Z]{2}$/.test(t.serie)) || !(t.siguiente >= 1 && t.siguiente <= 9999999)) throw new ErrorCys('TIMBRADO_NO_VALIDO');
+    if (TIMBRADOS.some(x => x.numero === t.numero && x.establecimiento === t.establecimiento && x.punto === t.punto)) throw new ErrorCys('YA_EXISTE');
+    TIMBRADOS.forEach(x => { if (!x.electronico) x.activo = false; });
+    TIMBRADOS.unshift({ id: TIMBRADOS.length + 1, ...t, serie: t.serie || null, electronico: true, ncSiguiente: 1, activo: true, venceEl: '9999-12-31' });
   },
 
   // ---- Facturar pedidos y recibir cobros ----

@@ -148,8 +148,10 @@ do $$ declare t text; begin
 end $$;
 create trigger sifen_documentos_fecha before update on public.sifen_documentos for each row execute function app.poner_fecha();
 grant select on public.sifen_lotes, public.sifen_eventos to authenticated;
-grant select (id, tipo_de, factura_id, devolucion_id, timbrado_id, correlativo, numero, emitido_en, estado, cdc, qr, mensajes, aprobado_en,
-              receptor_ruc, receptor_nombre, actualizado_en) on public.sifen_documentos to authenticated;   -- el XML no sale del servidor
+-- El XML firmado se lee para dibujar el KuDE (el Manual §13 no deja poner nada que no esté en él). No tiene nada reservado:
+-- es lo mismo que el cliente puede bajar de la DNIT. Lo interno (lote, errores, intentos) no se lee.
+grant select (id, tipo_de, factura_id, devolucion_id, timbrado_id, correlativo, numero, emitido_en, estado, cdc, xml, qr, mensajes, aprobado_en,
+              receptor_ruc, receptor_nombre, actualizado_en) on public.sifen_documentos to authenticated;
 create policy leer on public.sifen_lotes  for select to authenticated using ((select app.es_admin()));
 create policy leer on public.sifen_eventos for select to authenticated using ((select app.es_admin()));
 create policy leer on public.sifen_documentos for select to authenticated using (
@@ -437,7 +439,7 @@ $$;
 create or replace function app.sifen_kude(p_factura uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'tipo_de', d.tipo_de, 'devolucion_id', d.devolucion_id, 'numero', d.numero,
-           'estado', d.estado, 'cdc', d.cdc, 'qr', d.qr, 'emitido_en', d.emitido_en, 'timbrado', t.numero, 'inicio', t.inicio,
+           'estado', d.estado, 'cdc', d.cdc, 'qr', d.qr, 'xml', d.xml, 'emitido_en', d.emitido_en, 'timbrado', t.numero, 'inicio', t.inicio,
            'ambiente', (select n.sifen_ambiente from public.negocio n),
            'receptor_ruc', d.receptor_ruc, 'receptor_nombre', d.receptor_nombre,
            'cdc_factura', (select x.cdc from public.sifen_documentos x where x.factura_id = d.factura_id and x.tipo_de = 1)) order by d.id), '[]')

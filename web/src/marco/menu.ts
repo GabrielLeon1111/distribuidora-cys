@@ -3,7 +3,7 @@ import type { Contadores, Rol } from '../datos';
 
 export type Vista =
   | 'caja' | 'fact' | 'cob' | 'dev' | 'his' | 'prep'
-  | 'resu' | 'peds' | 'cajas' | 'inv' | 'prov' | 'gast' | 'comi' | 'emps' | 'clie' | 'nego' | 'perm' | 'equi' | 'regl' | 'activ';
+  | 'resu' | 'peds' | 'cajas' | 'inv' | 'prov' | 'gast' | 'comi' | 'emps' | 'clie' | 'nego' | 'sife' | 'perm' | 'equi' | 'regl' | 'activ';
 
 export type Grupo = 'ges' | 'seg';
 
@@ -31,7 +31,7 @@ export const MENU: Record<Rol, Opcion[]> = {
 };
 
 export const GRUPOS: Record<Grupo, [Vista, string][]> = {
-  ges: [['comi', 'Comisiones y pagos'], ['gast', 'Gastos'], ['emps', 'Empleados'], ['clie', 'Clientes'], ['prov', 'Proveedores'], ['nego', 'Datos del negocio']],
+  ges: [['comi', 'Comisiones y pagos'], ['gast', 'Gastos'], ['emps', 'Empleados'], ['clie', 'Clientes'], ['prov', 'Proveedores'], ['nego', 'Datos del negocio'], ['sife', 'Factura electrónica']],
   seg: [['perm', 'Permisos'], ['equi', 'Equipos conectados'], ['regl', 'Reglas'], ['activ', 'Actividad']],
 };
 
@@ -42,7 +42,7 @@ export const INICIO: Record<Rol, Vista | null> = {
 };
 
 export const TITULOS: Record<Vista | 'pos', string> = {
-  comi: 'Comisiones y pagos', gast: 'Gastos', emps: 'Empleados', clie: 'Clientes', nego: 'Datos del negocio', perm: 'Permisos',
+  comi: 'Comisiones y pagos', gast: 'Gastos', emps: 'Empleados', clie: 'Clientes', nego: 'Datos del negocio', sife: 'Factura electrónica', perm: 'Permisos',
   equi: 'Equipos conectados', regl: 'Reglas de seguridad', resu: 'Resumen', peds: 'Pedidos', prov: 'Proveedores', cajas: 'Cierres de caja',
   activ: 'Actividad', his: 'Historial de facturas', inv: 'Inventario', prep: 'Preparar pedidos',
   fact: 'Facturar pedidos', cob: 'Recibir cobros', dev: 'Devoluciones', pos: 'Cobro', caja: 'Apertura de caja',
@@ -59,7 +59,7 @@ export const PUEDE_VER = (rol: Rol, v: Vista) =>
 /** Módulo del pedido en el que se construye cada pantalla. */
 export const MODULO: Record<Vista, number> = {
   caja: 2, prep: 3, fact: 4, cob: 4, dev: 5, his: 5, resu: 6, peds: 7, prov: 7, cajas: 6, inv: 6, gast: 6, comi: 6,
-  emps: 7, clie: 7, nego: 7, perm: 7, equi: 7, regl: 7, activ: 7,
+  emps: 7, clie: 7, nego: 7, sife: 7, perm: 7, equi: 7, regl: 7, activ: 7,
 };
 
 // Íconos del prototipo (solo se ven en el menú de abajo del celular del administrador)

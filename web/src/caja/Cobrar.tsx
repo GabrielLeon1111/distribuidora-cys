@@ -61,6 +61,7 @@ export function Facturar({ alCambiar }: { alCambiar: () => void }) {
     setEnviando(true);
     try {
       const r = await datos.facturarPedido(p.id);
+      void datos.sifenFirmar();   // factura electrónica: que quede firmada para imprimirla con su QR
       await cargar();
       setDlg({ k: 'hoja', f: await datos.verFactura(r.facturaId), ok: true });
     } catch (e) { falla(e); await cargar(); }
@@ -295,6 +296,7 @@ export function Devoluciones() {
     try {
       await datos.registrarDevolucion(d!.id, Object.entries(it).filter(x => x[1] > 0).map(([itemId, cantidad]) => ({ itemId, cantidad })), mot,
         d!.pagada ? (forma === 'plata' ? 'efectivo' : 'credito_a_favor') : null);
+      void datos.sifenFirmar();   // la devolución sale como nota de crédito electrónica
       setConf(false); abrir('');
       const [l, u] = await Promise.all([datos.facturasParaDevolver(q), datos.ultimasDevoluciones()]);
       setDocs(l); setDevs(u);

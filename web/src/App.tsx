@@ -14,6 +14,7 @@ import { Comisiones } from './pagos/Comisiones';
 import { Preparar } from './preparar/Preparar';
 import { Inventario } from './inventario/Inventario';
 import { Negocio } from './gestion/Negocio';
+import { Sifen } from './gestion/Sifen';
 import { Gastos } from './gestion/Gastos';
 import { Empleados } from './gestion/Empleados';
 import { Clientes } from './gestion/Clientes';
@@ -75,6 +76,7 @@ export function App() {
         : vista === 'comi' ? <Comisiones />
         : vista === 'inv' ? <Inventario />
         : vista === 'nego' ? <Negocio />
+        : vista === 'sife' ? <Sifen />
         : vista === 'gast' ? <Gastos />
         : vista === 'emps' ? <Empleados cuenta={cuenta} />
         : vista === 'clie' ? <Clientes />

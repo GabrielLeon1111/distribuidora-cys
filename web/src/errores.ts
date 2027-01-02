@@ -126,6 +126,21 @@ const TEXTOS: Record<string, string | ((d?: string) => string)> = {
     ? `Se le deben ${gs(Number(d))}. Para darle más, usá «Adelantar».`
     : 'No se le debe comisión. Para darle dinero, usá «Adelantar».'),
   ESA_CAJA_NO_ESTA_ABIERTA: 'Esa caja ya se cerró. Elegí otra o pagá por fuera de la caja.',
+  // factura electrónica (SIFEN)
+  FALTA_EL_CLIENTE_POR_EL_MONTO: 'Desde 7.000.000 Gs. la factura lleva el nombre y el RUC o CI del cliente. Elegí o cargá el cliente.',
+  RUC_DEL_CLIENTE_NO_VALIDO: 'El RUC del cliente no es válido. Revisá el número y el dígito después del guion.',
+  PASO_EL_PLAZO_PARA_ANULAR: 'Pasaron más de 48 horas desde que la DNIT la aprobó: ya no se anula. Hacé una devolución (sale una nota de crédito).',
+  ESPERA_LA_RESPUESTA_DE_SIFEN: 'La factura se está procesando en la DNIT. Probá de nuevo en unos minutos.',
+  LA_NOTA_DE_CREDITO_NECESITA_CLIENTE: 'Es una factura sin nombre: la devolución necesita un cliente con RUC o CI. Si es de las últimas 48 horas, anulala.',
+  LA_FACTURA_NO_ESTA_APROBADA_EN_SIFEN: 'Esa factura no está aprobada en la DNIT: no se le puede hacer una devolución.',
+  SOLO_SE_CORRIGE_LO_RECHAZADO: 'Solo se corrige lo que rechazó la DNIT.',
+  ESE_DOCUMENTO_NO_SE_REINTENTA: 'Ese documento ya no se vuelve a mandar.',
+  ESE_EVENTO_NO_SE_REINTENTA: 'Ese aviso ya no se vuelve a mandar.',
+  EL_MOTIVO_DEBE_TENER_ENTRE_5_Y_500_LETRAS: 'Escribí el motivo (5 letras o más).',
+  RANGO_NO_VALIDO: 'Revisá los números: «Desde» no puede ser mayor que «Hasta», y tienen que ser números ya pasados.',
+  HAY_NUMEROS_USADOS_EN_EL_RANGO: 'En ese rango hay números con facturas. Inutilizá solo los que no se usaron.',
+  CODIGO_DE_LUGAR_NO_VALIDO: 'Los códigos de departamento, distrito y ciudad son números (los de la tabla de la DNIT).',
+  TIMBRADO_NO_VALIDO: 'Revisá el timbrado: 8 números; establecimiento y punto, 3 números; la fecha de inicio; la serie, 2 letras.',
 };
 
 export const mensaje = (e: unknown) => {

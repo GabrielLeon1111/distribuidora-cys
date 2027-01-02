@@ -7,6 +7,7 @@ import { mensaje } from '../errores';
 import { Modal } from '../marco/Modal';
 import { useAncho } from '../marco/usos';
 import { gs } from '../caja/util';
+import { useElectronica, VistaKude } from '../marco/Kude';
 import { atras, Eti, Fila, HOY, may, Tabla, type Tono } from '../gestion/comun';
 
 const fdia = (f: string) => new Date(+f.slice(0, 4), +f.slice(5, 7) - 1, +f.slice(8, 10));
@@ -121,9 +122,12 @@ export function Historial({ cuenta }: { cuenta: Cuenta }) {
 
 /** La factura: hojaV (venta en la caja) u hoja (pedido de un vendedor), como en el prototipo. */
 export function Hoja({ f, neg, cerrar, ok }: { f: FacturaVer; neg: Negocio | null; cerrar: () => void; ok?: boolean }) {
+  const [kude, setKude] = useState(false);
+  const electronica = useElectronica(f.id);
   const suma = f.items.reduce((t, i) => t + i.total, 0);
   const filas = f.items.map((i, k) => <tr key={k}><td>{i.nombre}</td><td className="n">{i.cantidad}</td><td className="n">{gs(i.total)}</td></tr>);
-  const pie = <div className="pie"><button className="b p" onClick={cerrar} data-af>Listo</button></div>;
+  const pie = <div className="pie">{electronica && <button className="b" onClick={() => setKude(true)}>Factura electrónica</button>}<button className="b p" onClick={cerrar} data-af>Listo</button></div>;
+  if (kude) return <VistaKude facturaId={f.id} volver={() => setKude(false)} cerrar={cerrar} />;
   if (f.pedido === null) return <>
     <h2>Factura {f.numero}</h2>
     <p className="mut">{f.cliente} · {f.pago ?? '—'}{f.estado === 'anulada' ? ' · Anulada: ' + (f.motivoAnulada ?? '') : ''}</p>

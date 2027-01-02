@@ -6,6 +6,9 @@ import { createPortal } from 'react-dom';
 import { datos, type DocSifen } from '../datos';
 import { mensaje } from '../errores';
 import { gs } from '../caja/util';
+import { CAMION_PROP, CAMION_SVG, camionPng } from './camion';
+
+const LOGO = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(CAMION_SVG);
 
 interface ItemK { codigo: string; descripcion: string; unidad: string; cantidad: string; precio: number; descuento: number; tasa: number; total: number }
 export interface Kude {
@@ -71,9 +74,10 @@ export function PapelKude({ k, qr }: { k: Kude; qr: string }) {
   return <div className="kude">
     <div className="kd-t">{k.titulo}</div>
     <div className="kd-c">
-      <div><b>{e.nombre}</b>{e.fantasia && <span>{e.fantasia}</span>}{e.actividad && <span>{e.actividad}</span>}
-        {e.direccion && <span>{e.direccion}</span>}{e.ciudad && <span>Ciudad: {e.ciudad}</span>}
-        {e.telefono && <span>Teléfono: {e.telefono}</span>}{e.correo && <span>{e.correo}</span>}</div>
+      <div className="kd-em"><img className="kd-logo" src={LOGO} alt="" />
+        <div><b>{e.nombre}</b>{e.fantasia && <span>{e.fantasia}</span>}{e.actividad && <span>{e.actividad}</span>}
+          {e.direccion && <span>{e.direccion}</span>}{e.ciudad && <span>Ciudad: {e.ciudad}</span>}
+          {e.telefono && <span>Teléfono: {e.telefono}</span>}{e.correo && <span>{e.correo}</span>}</div></div>
       <div className="kd-tim"><span>RUC: <b>{e.ruc}</b></span><span>Timbrado N° <b>{k.timbrado}</b></span>
         <span>Fecha de inicio de vigencia: {k.inicio}</span><b className="kd-n">{k.doc} N° {k.numero}</b></div>
     </div>
@@ -118,13 +122,16 @@ async function pdfKude(k: Kude, qr: string) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const W = doc.internal.pageSize.getWidth(), M = 12, e = k.emisor, r = k.receptor, gris: [number, number, number] = [70, 72, 78];
   doc.setFont('helvetica', 'bold').setFontSize(12).text(k.titulo.toUpperCase(), W / 2, 14, { align: 'center' });
+  const LW = 28, xe = M + LW + 4, ae = W / 2 + 8 - xe;   // logo a la izquierda, datos del emisor al lado
+  try { doc.addImage(await camionPng(360), 'PNG', M, 19, LW, LW / CAMION_PROP, 'logo', 'FAST'); } catch { /* sin logo */ }
   let y = 22;
-  doc.setFontSize(10).text(doc.splitTextToSize(e.nombre, W / 2 - M), M, y);
-  y += 4.5 * doc.splitTextToSize(e.nombre, W / 2 - M).length;
+  doc.setFontSize(10).text(doc.splitTextToSize(e.nombre, ae), xe, y);
+  y += 4.5 * doc.splitTextToSize(e.nombre, ae).length;
   doc.setFont('helvetica', 'normal').setFontSize(8.5).setTextColor(...gris);
   for (const t of [e.fantasia, e.actividad, e.direccion, e.ciudad && 'Ciudad: ' + e.ciudad, e.telefono && 'Teléfono: ' + e.telefono, e.correo].filter(Boolean) as string[]) {
-    const l = doc.splitTextToSize(t, W / 2 - M); doc.text(l, M, y); y += 3.8 * l.length;
+    const l = doc.splitTextToSize(t, ae); doc.text(l, xe, y); y += 3.8 * l.length;
   }
+  y = Math.max(y, 19 + LW / CAMION_PROP + 2);
   doc.setTextColor(16, 17, 20).setFontSize(9.5);
   let y2 = 22;
   for (const [t, b] of [[`RUC: ${e.ruc}`, true], [`Timbrado N° ${k.timbrado}`, true], [`Fecha de inicio de vigencia: ${k.inicio}`, false], [`${k.doc} N° ${k.numero}`, true]] as [string, boolean][]) {
@@ -159,7 +166,7 @@ async function pdfKude(k: Kude, qr: string) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   y = (doc as any).lastAutoTable.finalY + 6;
   if (y > doc.internal.pageSize.getHeight() - 45) { doc.addPage(); y = 16; }
-  if (qr) doc.addImage(qr, 'PNG', M, y, 30, 30);
+  if (qr) doc.addImage(qr, 'PNG', M, y, 30, 30, 'qr', 'FAST');
   const x = M + 34, ancho = W - M - x;
   let yt = y + 3;
   doc.setFont('helvetica', 'normal').setFontSize(8.5);

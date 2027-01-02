@@ -579,14 +579,16 @@ function todosLosPedidos(): PedidoAdmVer[] {
 // ---- Factura electrónica (SIFEN): un XML de muestra con la misma forma que el firmado, para ver el KuDE ----
 const TEXTO_PRUEBA = 'DOCUMENTO ELECTRÓNICO SIN VALOR COMERCIAL NI FISCAL - GENERADO EN AMBIENTE DE PRUEBA';
 let SIFEN_DATOS: DatosSifen = {
-  ambiente: 'prueba', razonSocial: 'Distribuidora CyS', nombreFantasia: '', tipoContribuyente: 2, numeroCasa: '0',
+  ambiente: 'produccion', razonSocial: 'JUAN CARLOS BENITEZ', nombreFantasia: 'C&S Distribuciones', tipoContribuyente: 1, numeroCasa: '0',
   departamentoCodigo: '10', departamento: 'PARAGUARI', distritoCodigo: '129', distrito: 'CARAPEGUA', ciudadCodigo: '5131', ciudad: 'CARAPEGUA (MUNICIPIO)',
-  correo: 'ventas@ejemplo.com', actividadCodigo: '46900', actividad: 'VENTA AL POR MAYOR NO ESPECIALIZADA', plazoCredito: '30 días',
+  correo: 'ventas@ejemplo.com.py', actividadCodigo: '47190', actividad: 'COMERCIO AL POR MENOR DE OTROS PRODUCTOS EN COMERCIOS NO ESPECIALIZADOS', plazoCredito: '30 días',
 };
 const TIMBRADOS: TimbradoE[] = [{ id: 1, numero: '12345678', establecimiento: '001', punto: '001', electronico: true, inicio: '2026-12-01', serie: null, siguiente: 10235, ncSiguiente: 3, activo: true, venceEl: '9999-12-31' }];
 interface DocP { id: number; facturaId: string; tipo: 1 | 5; numero: string; estado: EstadoSifen; mensajes: { codigo: string; mensaje: string }[]; ruc: string | null; nombre: string | null; eventos: DocSifenAdm['eventos'] }
 const DOCS = new Map<string, DocP>();
 let idDoc = 1;
+// Emisor de muestra (inventado): persona física, como el negocio real.
+const RUC_MUESTRA = '1234567', DIR_MUESTRA = 'Ruta PY01 km 84, Barrio San Vicente', TEL_MUESTRA = '0981000000';
 const dv11 = (x: string) => { let k = 2, t = 0; for (let i = x.length - 1; i >= 0; i--) { t += +x[i] * k; k = k >= 11 ? 2 : k + 1; } const r = t % 11; return r > 1 ? 11 - r : 0; };
 const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 function docDe(f: FacP): DocP {
@@ -600,11 +602,11 @@ function docDe(f: FacP): DocP {
 }
 const atrasP = (n: number) => { const x = new Date(); x.setDate(x.getDate() - n); return isoDe(x); };
 function cdcDe(f: FacP, tipo: number) {
-  const b = `${String(tipo).padStart(2, '0')}80000005` + '6' + f.numero.replace(/-/g, '') + '2' + f.dia.replace(/-/g, '') + '1' + String(100000000 + (parseInt(f.id.replace(/\D/g, '') || '7') * 7919) % 899999999).slice(0, 9);
+  const b = `${String(tipo).padStart(2, '0')}${RUC_MUESTRA.padStart(8, '0')}${dv11(RUC_MUESTRA)}` + f.numero.replace(/-/g, '') + '1' + f.dia.replace(/-/g, '') + '1' + String(100000000 + (parseInt(f.id.replace(/\D/g, '') || '7') * 7919) % 899999999).slice(0, 9);
   return b + dv11(b);
 }
 function xmlDe(f: FacP, d: DocP): string {
-  const cdc = cdcDe(f, d.tipo), cl = CLIENTES.find(x => x.id === f.clienteId);
+  const cdc = cdcDe(f, d.tipo), cl = CLIENTES.find(x => x.id === f.clienteId), prueba = SIFEN_DATOS.ambiente === 'prueba';
   const ruc = d.ruc ?? cl?.ruc ?? null, nombre = d.nombre ?? cl?.razonSocial ?? cl?.nombre ?? null;
   const its = d.tipo === 5 ? f.items.filter(i => i.devuelto > 0).map(i => ({ ...i, cantidad: i.devuelto })) : f.items;
   const sub = (t: number) => its.filter(i => i.p.iva === t).reduce((s, i) => s + i.cantidad * i.precio, 0);
@@ -614,17 +616,17 @@ function xmlDe(f: FacP, d: DocP): string {
     : `<iNatRec>2</iNatRec><iTipIDRec>1</iTipIDRec><dNumIDRec>${ruc}</dNumIDRec><dNomRec>${esc(nombre ?? '')}</dNomRec>`;
   const cond = f.pedido === null || f.usado >= totalF(f) ? '<gCamCond><iCondOpe>1</iCondOpe><dDCondOpe>Contado</dDCondOpe></gCamCond>'
     : `<gCamCond><iCondOpe>2</iCondOpe><dDCondOpe>Crédito</dDCondOpe><gPagCred><iCondCred>1</iCondCred><dDCondCred>Plazo</dDCondCred><dPlazoCre>${SIFEN_DATOS.plazoCredito}</dPlazoCre></gPagCred></gCamCond>`;
-  const items = its.map((i, k) => `<gCamItem><dCodInt>${i.p.codigo}</dCodInt><dDesProSer>${esc(k === 0 ? TEXTO_PRUEBA : nomItem(i))}</dDesProSer><dDesUniMed>${i.forma ? 'DOC' : 'UNI'}</dDesUniMed><dCantProSer>${i.cantidad}</dCantProSer>` +
+  const items = its.map((i, k) => `<gCamItem><dCodInt>${i.p.codigo}</dCodInt><dDesProSer>${esc(k === 0 && prueba ? TEXTO_PRUEBA : nomItem(i))}</dDesProSer><dDesUniMed>${i.forma ? 'DOC' : 'UNI'}</dDesUniMed><dCantProSer>${i.cantidad}</dCantProSer>` +
     `<gValorItem><dPUniProSer>${i.precio}</dPUniProSer><gValorRestaItem><dDescItem>0</dDescItem><dTotOpeItem>${i.cantidad * i.precio}</dTotOpeItem></gValorRestaItem></gValorItem><gCamIVA><dTasaIVA>${i.p.iva}</dTasaIVA></gCamIVA></gCamItem>`).join('');
   const nc = d.tipo === 5 ? `<gCamNCDE><iMotEmi>2</iMotEmi><dDesMotEmi>Devolución</dDesMotEmi></gCamNCDE>` : '';
   const aso = d.tipo === 5 ? `<gCamDEAsoc><iTipDocAso>1</iTipDocAso><dCdCDERef>${cdcDe(f, 1)}</dCdCDERef></gCamDEAsoc>` : '';
-  const qr = `https://ekuatia.set.gov.py/consultas-test/qr?nVersion=150&Id=${cdc}&cHashQR=muestra`;
+  const qr = `https://ekuatia.set.gov.py/${prueba ? 'consultas-test' : 'consultas'}/qr?nVersion=150&Id=${cdc}&cHashQR=muestra`;
   const S = SIFEN_DATOS, nro = d.tipo === 5 ? `001-001-${String(d.id).padStart(7, '0')}` : f.numero;
   return `<rDE xmlns="http://ekuatia.set.gov.py/sifen/xsd"><dVerFor>150</dVerFor><DE Id="${cdc}"><gTimb><iTiDE>${d.tipo}</iTiDE><dDesTiDE>${d.tipo === 5 ? 'Nota de crédito electrónica' : 'Factura electrónica'}</dDesTiDE>` +
     `<dNumTim>${TIMBRADOS[0].numero}</dNumTim><dEst>${nro.slice(0, 3)}</dEst><dPunExp>${nro.slice(4, 7)}</dPunExp><dNumDoc>${nro.slice(8)}</dNumDoc><dFeIniT>${TIMBRADOS[0].inicio}</dFeIniT></gTimb>` +
     `<gDatGralOpe><dFeEmiDE>${f.dia}T${f.hora}:00</dFeEmiDE><gOpeCom><iTipTra>1</iTipTra><dDesTipTra>Venta de mercadería</dDesTipTra><cMoneOpe>PYG</cMoneOpe></gOpeCom>` +
-    `<gEmis><dRucEm>80000005</dRucEm><dDVEmi>6</dDVEmi><dNomEmi>${esc(TEXTO_PRUEBA)}</dNomEmi><dDirEmi>${esc(NEGOCIO.direccion ?? '')}</dDirEmi><dNumCas>0</dNumCas>` +
-    `<dDesCiuEmi>${S.ciudad}</dDesCiuEmi><dTelEmi>0983000000</dTelEmi><dEmailE>${S.correo}</dEmailE><gActEco><cActEco>${S.actividadCodigo}</cActEco><dDesActEco>${esc(S.actividad)}</dDesActEco></gActEco></gEmis>` +
+    `<gEmis><dRucEm>${RUC_MUESTRA}</dRucEm><dDVEmi>${dv11(RUC_MUESTRA)}</dDVEmi><dNomEmi>${esc(prueba ? TEXTO_PRUEBA : S.razonSocial)}</dNomEmi>${S.nombreFantasia ? `<dNomFanEmi>${esc(S.nombreFantasia)}</dNomFanEmi>` : ''}<dDirEmi>${esc(DIR_MUESTRA)}</dDirEmi><dNumCas>0</dNumCas>` +
+    `<dDesCiuEmi>${S.ciudad}</dDesCiuEmi><dTelEmi>${TEL_MUESTRA}</dTelEmi><dEmailE>${S.correo}</dEmailE><gActEco><cActEco>${S.actividadCodigo}</cActEco><dDesActEco>${esc(S.actividad)}</dDesActEco></gActEco></gEmis>` +
     `<gDatRec>${rec}${cl?.direccion ? `<dDirRec>${esc(cl.direccion)}</dDirRec>` : ''}${cl?.telefono ? `<dTelRec>${esc(cl.telefono)}</dTelRec>` : ''}</gDatRec></gDatGralOpe>` +
     `<gDtipDE>${d.tipo === 1 ? cond : nc}${items}</gDtipDE><gTotSub><dSubExe>${sub(0)}</dSubExe><dSub5>${sub(5)}</dSub5><dSub10>${sub(10)}</dSub10><dTotGralOpe>${total}</dTotGralOpe>` +
     `<dIVA5>${i5.toFixed(8)}</dIVA5><dIVA10>${i10.toFixed(8)}</dIVA10><dTotIVA>${(i5 + i10).toFixed(8)}</dTotIVA></gTotSub>${aso}</DE><gCamFuFD><dCarQR>${esc(qr)}</dCarQR></gCamFuFD></rDE>`;

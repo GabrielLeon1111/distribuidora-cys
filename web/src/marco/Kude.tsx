@@ -122,8 +122,7 @@ async function pdfKude(k: Kude, qr: string) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const W = doc.internal.pageSize.getWidth(), M = 12, e = k.emisor, r = k.receptor, gris: [number, number, number] = [70, 72, 78];
   doc.setFont('helvetica', 'bold').setFontSize(12).text(k.titulo.toUpperCase(), W / 2, 14, { align: 'center' });
-  const LW = 40, xe = M + LW + 4, ae = W / 2 + 8 - xe;   // logo a la izquierda, datos del emisor al lado
-  try { doc.addImage(await camionPng(480), 'PNG', M, 19, LW, LW / CAMION_PROP, 'logo', 'FAST'); } catch { /* sin logo */ }
+  const LW = 40, LH = LW / CAMION_PROP, xe = M + LW + 5, ae = W / 2 + 8 - xe;   // logo a la izquierda, datos del emisor al lado
   let y = 22;
   doc.setFontSize(10).text(doc.splitTextToSize(e.nombre, ae), xe, y);
   y += 4.5 * doc.splitTextToSize(e.nombre, ae).length;
@@ -131,7 +130,9 @@ async function pdfKude(k: Kude, qr: string) {
   for (const t of [e.fantasia, e.actividad, e.direccion, e.ciudad && 'Ciudad: ' + e.ciudad, e.telefono && 'Teléfono: ' + e.telefono, e.correo].filter(Boolean) as string[]) {
     const l = doc.splitTextToSize(t, ae); doc.text(l, xe, y); y += 3.8 * l.length;
   }
-  y = Math.max(y, 19 + LW / CAMION_PROP + 2);
+  // el logo, centrado a lo alto de los datos del emisor
+  try { doc.addImage(await camionPng(480), 'PNG', M, Math.max(18, 18 + (y - 18 - LH) / 2), LW, LH, 'logo', 'FAST'); } catch { /* sin logo */ }
+  y = Math.max(y, 18 + LH + 2);
   doc.setTextColor(16, 17, 20).setFontSize(9.5);
   let y2 = 22;
   for (const [t, b] of [[`RUC: ${e.ruc}`, true], [`Timbrado N° ${k.timbrado}`, true], [`Fecha de inicio de vigencia: ${k.inicio}`, false], [`${k.doc} N° ${k.numero}`, true]] as [string, boolean][]) {

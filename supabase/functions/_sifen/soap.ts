@@ -131,11 +131,11 @@ export function crc32(b: Uint8Array): number {
   for (const x of b) c = TABLA_CRC[(c ^ x) & 0xff] ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 }
-async function deflate(b: Uint8Array): Promise<Uint8Array> {
+async function deflate(b: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
   const s = new Blob([b]).stream().pipeThrough(new CompressionStream('deflate-raw'));
   return new Uint8Array(await new Response(s).arrayBuffer());
 }
-export async function comprimir(nombre: string, datos: Uint8Array): Promise<Uint8Array> {
+export async function comprimir(nombre: string, datos: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
   const n = new TextEncoder().encode(nombre);
   const comp = await deflate(datos);
   const crc = crc32(datos);

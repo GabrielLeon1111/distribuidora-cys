@@ -17,7 +17,7 @@ const b64 = (b: ArrayBuffer | Uint8Array) => {
   for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
   return btoa(s);
 };
-function pemABytes(pem: string, tipo: string): Uint8Array {
+function pemABytes(pem: string, tipo: string): Uint8Array<ArrayBuffer> {
   const m = pem.match(new RegExp(`-----BEGIN ${tipo}-----([\\s\\S]+?)-----END ${tipo}-----`));
   if (!m) throw new Error(tipo === 'PRIVATE KEY' && /BEGIN RSA PRIVATE KEY/.test(pem) ? 'CLAVE_EN_FORMATO_PKCS1_CONVERTIR_CON_OPENSSL_PKEY' : 'CERTIFICADO_NO_VALIDO');
   return Uint8Array.from(atob(m[1].replace(/\s+/g, '')), c => c.charCodeAt(0));

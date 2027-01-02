@@ -580,7 +580,7 @@ function todosLosPedidos(): PedidoAdmVer[] {
 const TEXTO_PRUEBA = 'DOCUMENTO ELECTRÓNICO SIN VALOR COMERCIAL NI FISCAL - GENERADO EN AMBIENTE DE PRUEBA';
 let SIFEN_DATOS: DatosSifen = {
   ambiente: 'prueba', razonSocial: 'Distribuidora CyS', nombreFantasia: '', tipoContribuyente: 2, numeroCasa: '0',
-  departamentoCodigo: '9', departamento: 'PARAGUARI', distritoCodigo: '', distrito: '', ciudadCodigo: '1', ciudad: 'CARAPEGUA',
+  departamentoCodigo: '10', departamento: 'PARAGUARI', distritoCodigo: '129', distrito: 'CARAPEGUA', ciudadCodigo: '5131', ciudad: 'CARAPEGUA (MUNICIPIO)',
   correo: 'ventas@ejemplo.com', actividadCodigo: '46900', actividad: 'VENTA AL POR MAYOR NO ESPECIALIZADA', plazoCredito: '30 días',
 };
 const TIMBRADOS: TimbradoE[] = [{ id: 1, numero: '12345678', establecimiento: '001', punto: '001', electronico: true, inicio: '2026-12-01', serie: null, siguiente: 10235, ncSiguiente: 3, activo: true, venceEl: '9999-12-31' }];
